@@ -6,6 +6,7 @@ const auth = require('./auth');
 
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const INTERVAL = 60 * 1000;
+let query = 'is:unread in:inbox newer_than:2d'; // the self-test may widen this
 
 let deps = null; // { notify({ title, body, onClick }), onUnread(map) }
 const accts = new Map(); // id -> { history, seen: Set|null, unread }
@@ -30,7 +31,7 @@ async function checkAccount(id) {
   const inbox = await call(`${GMAIL}/labels/INBOX`);
   if (inbox.ok) st.unread = inbox.data.threadsUnread || 0;
 
-  const list = await call(`${GMAIL}/messages`, { q: 'is:unread in:inbox newer_than:2d', maxResults: 10 });
+  const list = await call(`${GMAIL}/messages`, { q: query, maxResults: 10 });
   if (!list.ok) return;
   const msgs = list.data.messages || [];
   if (st.seen) {
@@ -85,4 +86,17 @@ function init(d) {
 /** Check right away (after switching or adding accounts). */
 function refresh() { setTimeout(tick, 1500); }
 
-module.exports = { init, refresh, unread };
+/** Self-test only (BG_TEST): forget the newest unread email so the next check announces it again. */
+function testForgetNewest(id) {
+  const st = accts.get(id);
+  const newest = st?.seen && [...st.seen][0];
+  if (!newest) return false;
+  st.seen.delete(newest);
+  st.history = null; // make the next check look at the mailbox even though nothing changed
+  return true;
+}
+
+/** Self-test only (BG_TEST): also watch read mail, so the test works on an inbox with nothing unread. */
+function testWatchReadMail() { query = 'in:inbox newer_than:14d'; }
+
+module.exports = { init, refresh, unread, testForgetNewest, testWatchReadMail };

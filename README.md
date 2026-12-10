@@ -189,6 +189,7 @@ Set one of these environment variables before `npm start`. The app does the chec
 | `SETTINGS_TEST=<file.png>` | Settings, Mail and Calendar pictures in light and dark |
 | `MAIL_TEST=<file.png>` | Opens an email (`MAIL_INDEX` picks which) and checks images and sizing |
 | `MULTI_TEST=<file.png>` | Account switching, using a temporary stand-in second account that is removed afterwards |
+| `BG_TEST=1` | New-mail notifications for an account that isn't on screen: puts a stand-in account on screen, replays your newest inbox email as new, checks Windows shows the notification and that clicking it switches back and opens the email. Sends no email. |
 | `SHOT=<file.png>` | A picture of the main window |
 
 PNG files are written to the path you give, so use a folder outside the project.

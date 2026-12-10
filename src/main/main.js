@@ -79,7 +79,8 @@ let trayImages = null;
 let isQuitting = false;
 let trayHintShown = false;
 let badges = {};
-let otherUnread = {}; // unread inbox conversations in the signed-in accounts that aren't on screen
+let otherUnread = {};
+let lastBackgroundNote = null; // BG_TEST only // unread inbox conversations in the signed-in accounts that aren't on screen
 
 // ---------- window ----------
 
@@ -410,10 +411,11 @@ if (!app.requestSingleInstanceLock()) {
       if (auth.state().signedIn) showWindow(); // come back to the front after browser sign-in
     });
     background.init({
-      notify: ({ title, body, onClick }) => {
+      notify: async ({ title, body, onClick }) => {
         const s = settings.get();
         if (!s.notify.mail) return;
-        showNotification({ id: `bg-${Date.now()}-${Math.random()}`, title, body, silent: !s.notify.sound }, onClick);
+        const shown = await showNotification({ id: `bg-${Date.now()}-${Math.random()}`, title, body, silent: !s.notify.sound }, onClick);
+        if (process.env.BG_TEST) lastBackgroundNote = { body, onClick, shown };
       },
       openMail: (id, threadId) => {
         auth.switchTo(id);
@@ -613,6 +615,42 @@ if (!app.requestSingleInstanceLock()) {
         auth.testRemoveClone();
         await wait(800);
         console.log('[multi-test] cleaned up: accounts', auth.accountIds().all.length, 'active is real', auth.accountIds().active === realId, 'menu items', await js(`(toggleAccountMenu(), [...document.querySelectorAll('#account-menu .menu-item')].map((b) => b.textContent).join(' | '))`));
+        app.exit(0);
+      }, 4000));
+    }
+
+    // `BG_TEST=1 npm start`: put a stand-in second account on screen so the real one is in the background,
+    // replay its newest unread email as "new", check a Windows notification is shown, click it, check the
+    // window switched to that account and opened the email, then remove the stand-in. Sends no email.
+    if (process.env.BG_TEST) {
+      win.webContents.once('did-finish-load', () => setTimeout(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const js = (code) => win.webContents.executeJavaScript(code);
+        const realId = auth.accountIds().active;
+        try {
+          background.testWatchReadMail();
+          const cloneId = auth.testAddClone();
+          auth.switchTo(cloneId);
+          await wait(8000);
+          console.log('[bg-test] window shows stand-in', await js(`App.userId === '${cloneId}'`), '| real account checked in background', realId in background.unread());
+          if (!background.testForgetNewest(realId)) {
+            console.log('[bg-test] no inbox email from the last 14 days to replay');
+          } else {
+            background.refresh();
+            await wait(8000);
+            const n = lastBackgroundNote;
+            console.log('[bg-test] notification:', n ? JSON.stringify({ windowsShowedIt: n.shown?.ok === true && !n.shown?.unconfirmed, result: n.shown, namesTheAccount: n.body.includes(auth.accountSummary(realId).email) }) : 'NONE');
+            if (n) {
+              n.onClick();
+              await wait(4000);
+              console.log('[bg-test] after click:', JSON.stringify({ switchedToAccount: auth.accountIds().active === realId, windowShowsIt: await js(`App.userId === '${realId}'`), view: await js('App.active'), emailOpen: await js('!!App.views.mail.openId'), windowVisible: win.isVisible() }));
+            }
+          }
+        } catch (e) { console.log('[bg-test] ERROR', e.message); }
+        if (auth.accountIds().active !== realId) auth.switchTo(realId);
+        auth.testRemoveClone();
+        await wait(800);
+        console.log('[bg-test] cleaned up: accounts', auth.accountIds().all.length, '| real account on screen', auth.accountIds().active === realId);
         app.exit(0);
       }, 4000));
     }
