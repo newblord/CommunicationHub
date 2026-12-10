@@ -625,6 +625,8 @@ if (!app.requestSingleInstanceLock()) {
           shellVisible: !document.getElementById('shell').classList.contains('hidden'),
           loginMode: document.getElementById('login').dataset.mode,
           size: [window.innerWidth, window.innerHeight],
+          accountButtonText: document.getElementById('account-btn').textContent,
+          menuShowsNull: App.state?.signedIn ? (toggleAccountMenu(), /\bnull\b/.test(document.getElementById('account-menu').textContent)) : 'not signed in',
         })`);
         const st = auth.state(); // no personal details in the log
         console.log('[smoke] auth:', JSON.stringify({ signedIn: st.signedIn, hasClient: st.hasClient, accountType: st.accountType, access: st.access }));

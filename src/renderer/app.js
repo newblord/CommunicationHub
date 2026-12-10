@@ -151,7 +151,8 @@ function otherUnreadTotal() {
 function renderAccountButton(state) {
   const btn = $('#account-btn');
   const others = otherUnreadTotal();
-  btn.replaceChildren(avatar(state.profile.name, state.profile.picture, 36), others ? h('span', { class: 'acct-dot' }) : null);
+  // replaceChildren would print null as text, so only pass the dot when there is one.
+  btn.replaceChildren(...[avatar(state.profile.name, state.profile.picture, 36), others ? h('span', { class: 'acct-dot' }) : null].filter(Boolean));
   btn.title = `${state.profile.name}\n${state.profile.email}${others ? `\nOther accounts: ${others} unread` : ''}`;
 }
 
@@ -206,7 +207,7 @@ function toggleAccountMenu() {
     : 'Personal Google account';
   const others = (s.accounts || []).filter((a) => !a.active);
   const item = (label, ic, onclick) => h('button', { class: 'menu-item', onclick }, icon(ic), label);
-  menu.replaceChildren(
+  menu.replaceChildren(...[
     h('div', { class: 'acct-head' },
       avatar(s.profile.name, s.profile.picture, 44),
       h('div', { class: 'acct-id' },
@@ -221,7 +222,8 @@ function toggleAccountMenu() {
     ...addAccountItems(s, (label, fn) => item(label, 'plus', fn)),
     item('Settings', 'settings', openSettings),
     item(others.length ? 'Sign out of this account' : 'Sign out', 'logout', () => { closeAccountMenu(); hub.auth.signOut(); }),
-    others.length ? item('Sign out of all accounts', 'logout', () => { closeAccountMenu(); hub.auth.signOutAll(); }) : null);
+    others.length ? item('Sign out of all accounts', 'logout', () => { closeAccountMenu(); hub.auth.signOutAll(); }) : null,
+  ].filter(Boolean)); // replaceChildren would print null as text
   menu.classList.remove('hidden');
 }
 
