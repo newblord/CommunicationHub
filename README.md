@@ -1,0 +1,153 @@
+# Communication Hub
+
+Gmail, Google Chat and Google Meet in one desktop app. It's built on Google's official APIs, and you sign in through your normal web browser.
+
+| Account type | Mail | Chat | Meet |
+|---|---|---|---|
+| Personal (@gmail.com etc.) | ✓ | — (Google doesn't offer Chat to other apps for personal accounts) | ✓ |
+| Google Workspace (work/school) | ✓ | ✓ | ✓ |
+
+The account type is detected automatically after sign-in.
+
+```
+npm install
+npm start
+```
+
+## One-time setup: your Google OAuth client
+
+Communication Hub talks to Google as an app that you register yourself. This takes about 10 minutes.
+
+1. Go to <https://console.cloud.google.com/> and create a project (for example, "Communication Hub").
+2. **APIs & Services → Library.** Enable each of these:
+   - Gmail API
+   - Google Calendar API
+   - Google Meet REST API
+   - Google Chat API (needed for Workspace accounts only)
+   - People API (shows coworkers' names in Chat)
+3. **Google Auth Platform → Branding.** Enter an app name (for example, "Communication Hub") and your support email.
+4. **Google Auth Platform → Audience.**
+   - **External:** use this for personal accounts, or Workspace accounts outside your organization. Leave it in **Testing** and add every Google account that will sign in under **Test users**.
+   - **Internal:** use this when the project belongs to your Workspace organization and only its users will sign in. Internal has no test-user list and no weekly sign-in.
+5. **Google Auth Platform → Clients → Create client.** Choose **Application type: Desktop app**, then **Download JSON**.
+6. **Workspace accounts that use Chat:** open **Google Chat API → Configuration**. Enter an app name, an avatar URL and a description, then save. You can switch off the interactive features. Google requires this page to be filled in before the Chat API works, even though Communication Hub only acts as you.
+7. Save the downloaded JSON as `google-oauth.json` in the project folder, next to `package.json`. `npm start` and `npm run dist` pick it up, and the installer includes it, so people who install Communication Hub only see **Sign in with Google**. You can also click **Choose client file…** on the setup screen, and the app keeps a copy in its data folder.
+
+### Good to know
+- **Weekly sign-in:** while an *External* app is in **Testing**, Google expires the sign-in after 7 days, and you'll see the login screen again. *Internal* apps don't have this limit. Publishing an External app to production needs Google's review, because Gmail access is a restricted scope.
+- **Workspace admins** can block unverified third-party apps. If sign-in says the app is blocked, ask your admin to allow it under *Admin console → Security → API controls*.
+- **Chat permissions:** the first time you open Chat on a Workspace account, the app asks for extra Chat permissions in the browser. It asks once.
+- **Calendar permissions:** new sign-ins include full calendar access. If you signed in before Calendar was added, the Calendar view shows your main calendar read-only with an *Allow* button. Click it once to approve the extra calendar permissions.
+
+## Personal and work accounts (two Google clients)
+
+Communication Hub can carry two OAuth clients at once:
+
+| File (next to `package.json`) | Google Cloud project | Who can sign in |
+|---|---|---|
+| `google-oauth.json` | Your own project, audience **External**, in Testing | Accounts listed under *Test users* (up to 100). Weekly sign-in. |
+| `google-oauth-work.json` | A project created in the company's Google Workspace, audience **Internal** | Everyone in the company. No test-user list, no "unverified app" warning, no weekly sign-in. |
+
+With both files present, the sign-in screen shows **Sign in with personal Google account** and **Sign in with *Company* account**.
+
+Optional `work-account.json` names the company and limits the work sign-in to its domain:
+
+```json
+{ "name": "Acme", "domain": "acme.com" }
+```
+
+**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.0.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
+
+**Creating the work client** (sign in to <https://console.cloud.google.com/> with your *work* account; if it says you can't create projects, ask IT to do these steps or to give you the *Project Creator* role):
+
+1. Create a project (for example, "Communication Hub") under the company's organization.
+2. Enable the same APIs as above: Gmail, Google Calendar, Google Meet REST, Google Chat, People.
+3. **Google Auth Platform → Branding:** app name and support email. **Audience:** choose **Internal**.
+4. **Google Chat API → Configuration:** fill in app name, avatar URL and description (see step 6 above).
+5. **Google Auth Platform → Clients → Create client → Desktop app → Download JSON.** Save it as `google-oauth-work.json` next to `package.json`.
+
+**Installers:**
+
+- `npm run dist` → `Communication Hub Setup 1.0.0.exe`: includes every client file present (yours: personal + work buttons).
+- `npm run dist:work` → `Communication Hub Work Setup 1.0.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
+
+If the company's admin restricts third-party apps, they can allow Communication Hub under *Admin console → Security → API controls → Manage third-party app access* (search for the client ID).
+
+## How it works
+
+- **Sign-in** happens in your default browser through OAuth with PKCE, which returns to the app on a local `127.0.0.1` address. Communication Hub never sees your password. The refresh token is encrypted with Windows' data protection, via Electron `safeStorage`.
+- **Mail:**
+  - Folders and labels, search, threads, and reading messages.
+  - Archive, delete, restore from Trash, star, and mark as unread.
+  - Reply, reply all, forward, and compose, with file attachments up to 25 MB.
+  - Download attachments.
+  - Emails show in a locked-down frame with no scripts. Web images load automatically (except in Spam); turn that off in Settings → Mail. Emails designed for a wider screen are shrunk to fit the reading pane.
+- **Chat (Workspace):**
+  - Spaces, group chats and direct messages, with unread markers and names and photos.
+  - Read and send messages, and load older ones.
+  - New messages are checked every few seconds.
+- **Meet:**
+  - Create a meeting link, or join with a code or link.
+  - See your next 7 days of meetings that have Meet links.
+  - Calls open in your browser, because Google has no API for joining a call from another app.
+- **Calendar:**
+  - Week and agenda views across all your calendars, with checkboxes to show or hide each one.
+  - A small month calendar in the sidebar, like Google Calendar's: click any date to jump to it, and use its arrows to look at other months. Today is circled and the week on screen is highlighted.
+  - Create, edit and delete events, with guests, location, description and an optional Google Meet link. Click an empty time slot to start a new event there.
+  - See guests' replies and answer invitations (Yes / No / Maybe). Join Meet calls from the event.
+- **Notifications:**
+  - New mail and chat messages show as Windows notifications; click one to open the message or chat.
+  - **Event reminders** show in their own pop-up window in the bottom-right corner, on top of other windows, and stay until you act on them: *Join* (events with a Meet link), *Open*, *Snooze* (5 min to 1 hour) or *Dismiss*. Several reminders stack in one window with *Dismiss all*. They work for every timed event, not just meetings. Times come from each event's own popup reminder, else the calendar's default, else 10 minutes before. All-day events, declined events and hidden calendars don't remind.
+  - Turn each kind and the sound on or off in **Settings**. *Send a test notification* checks Windows notifications; *Preview event reminders* shows the pop-up with a sample meeting (with *Join*) and a sample personal event. If Windows notifications don't pop up, check *Windows Settings → System → Notifications* and *Do not disturb*.
+  - When running from source (`npm start`), the app adds a *Communication Hub (dev)* Start menu shortcut, because Windows only shows notifications for apps that have one.
+- Unread counts show on the sidebar and the tray icon.
+
+## Several accounts
+
+You can sign in to more than one Google account, like in Gmail:
+
+- Click your picture at the bottom left and choose **Add another account**. Your browser opens so you can pick or sign in to the account; it becomes the account on screen.
+- Click your picture to switch: the other accounts are listed with their unread counts. Mail, Calendar and Meet show the account you pick. You can also switch from the tray icon's menu.
+- Every account gets new-mail notifications, even when it isn't on screen; clicking one switches to that account and opens the message. A red dot on your picture means another account has unread mail.
+- Event reminders come from the account on screen.
+- **Sign out of this account** keeps you signed in to the others; **Sign out of all accounts** returns to the login screen.
+- With the personal Google client in *Testing*, every account you add must be listed under **Test users** in the Google Cloud project (*Google Auth Platform → Audience*), or Google shows "Access blocked".
+
+## Settings
+
+Click your picture at the bottom left and choose **Settings** (or press `Ctrl+,`). Settings has these sections:
+
+- **Appearance:** the theme (*Follow Windows*, the default, *Light* or *Dark*) and an accent color. They apply to the whole app, including the reminder pop-up. Emails are still shown on white in dark mode, because most are designed for it.
+- **Notifications:** New mail, Chat messages (work accounts), Event reminders, Play sound, a test notification and a reminder preview. Under Event reminders, *Pop-up position* picks where the reminder pop-up opens: bottom right (the default), bottom left, center, top right or top left of the screen you're using.
+- **Mail:** *Always show images* (on by default) loads pictures in emails without asking. Senders can tell when an email is opened this way. Emails in Spam always ask first. When it's off, each email has *Show images* and *Always show images* buttons.
+- **General:** *Start with Windows* (installed app only).
+- **Accounts:** every signed-in account, with *Switch* and *Sign out* for each, *Add another account*, and *Sign out of all accounts*.
+- **About:** the version.
+
+Settings are saved in `settings.json` in the app's data folder (`%APPDATA%\Communication Hub`, or `%APPDATA%\Comms Hub` on PCs that had the app under its old name). The installer never deletes that folder, so settings are kept when the app restarts, is reinstalled or is upgraded.
+
+## Tray
+
+- Once you're signed in, minimizing or closing the window hides it to the system tray, and notifications keep coming. On the login screen, closing the window quits.
+- Click the tray icon to show or hide the window. Right-click it for:
+  - Mail / Chat / Calendar / Meet, with unread counts
+  - *Start with Windows*
+  - *Sign out*
+  - *Quit*
+- `Ctrl+1` to `Ctrl+4` switch between views, in sidebar order. `Ctrl+,` opens Settings. `Ctrl+W` hides the window to the tray and `Ctrl+Q` quits.
+
+## Windows installer
+
+```
+npm run dist
+```
+
+This writes `dist/Communication Hub Setup 1.0.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*.
+
+If the build fails with `!include: could not open file`, the project folder's path is too long for the installer compiler (Windows' 260-character limit). Build from a folder with a shorter path.
+
+## Files
+
+- `src/main/`: window, tray, sign-in (`auth.js`), API calls (`google.js`), sending mail (`mail.js`, `mime.js`)
+- `src/preload.js`: the bridge between the UI and the main process. Tokens never reach the UI.
+- `src/renderer/`: the UI (`app.js` shell and login, `util.js` helpers and notifications, `mail.js`, `chat.js`, `calendar.js`, `meet.js`)

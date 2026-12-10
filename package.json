@@ -1,0 +1,47 @@
+{
+  "name": "comms-hub",
+  "productName": "Communication Hub",
+  "version": "1.0.0",
+  "description": "Gmail, Google Chat and Google Meet in one desktop window",
+  "author": "Communication Hub",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "dist:work": "electron-builder --win nsis --config builder-work.js"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.commshub.app",
+    "productName": "Communication Hub",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "google-oauth.json",
+      "google-oauth-work.json",
+      "work-account.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Communication Hub",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

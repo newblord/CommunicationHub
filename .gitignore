@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# Google OAuth client files hold a client secret: keep them out of the repository.
+google-oauth.json
+google-oauth-work.json

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Communication Hub – Building the work installer</title>
+<style>
+  :root { --text: #1f2328; --muted: #5b6474; --line: #dfe3ea; --accent: #2a55cc; --soft: #eef2fd; --warn: #fff6e0; --warn-line: #f0c36d; --ok: #e8f5ec; --ok-line: #8fcca2; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); margin: 0; background: #f6f7fa; }
+  main { max-width: 820px; margin: 0 auto; padding: 40px 32px 64px; background: #fff; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  h2 { font-size: 21px; margin: 36px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .lead { color: var(--muted); font-size: 16px; margin-bottom: 20px; }
+  ol.steps { padding-left: 0; list-style: none; counter-reset: s; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 2px 0 12px 40px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 2px; width: 26px; height: 26px; border-radius: 50%;
+                          background: var(--accent); color: #fff; font-weight: 600; font-size: 13.5px; display: grid; place-items: center; }
+  .ui { font-weight: 600; background: #f1f3f7; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13.5px; background: #f1f3f7; border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+  .note, .warn, .check { border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-size: 14.5px; }
+  .note { background: var(--soft); border-left: 4px solid var(--accent); }
+  .warn { background: var(--warn); border-left: 4px solid var(--warn-line); }
+  .check { background: var(--ok); border-left: 4px solid var(--ok-line); }
+  .check::before { content: "✓ Check: "; font-weight: 700; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { background: #f6f7fa; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  @media print { body { background: #fff; font-size: 12.5px; } main { padding: 0; max-width: none; } li, .note, .warn, .check, table { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Communication Hub: building the work installer</h1>
+<p class="lead">For the person who prepares the installer for coworkers, after IT has finished <b>Google Workspace setup for IT</b> and sent back the client file. About 10 minutes, mostly waiting.</p>
+
+<h2>The whole process at a glance</h2>
+<table>
+  <tr><th>Who</th><th>Does what</th><th>How often</th></tr>
+  <tr><td>IT</td><td>Follows <b>Google Workspace setup for IT</b> and sends back one <code>.json</code> file plus the company name and domain</td><td>Once</td></tr>
+  <tr><td>You</td><td>Follow this page to turn that file into <b>Communication Hub Work Setup.exe</b></td><td>Once, and again for each new app version</td></tr>
+  <tr><td>Coworkers</td><td>Run the installer and click <b>Sign in with <i>company</i> account</b></td><td>Once each</td></tr>
+</table>
+
+<h2>Before you start</h2>
+<ul>
+  <li>A Windows PC with the Communication Hub project folder (the folder that contains <code>package.json</code> and <code>Build work installer.cmd</code>).</li>
+  <li><b>Node.js</b>, a free tool the build needs. If it isn't installed: go to <a href="https://nodejs.org">nodejs.org</a>, download the <b>LTS</b> version, run the installer and accept all the defaults.</li>
+  <li>The <code>client_secret_….json</code> file from IT saved on this PC (for example in Downloads), and the company name and email domain IT gave you.</li>
+</ul>
+
+<h2>Build it</h2>
+<ol class="steps">
+  <li>Open the Communication Hub project folder and double-click <span class="ui">Build work installer.cmd</span>.
+    <div class="note">If Windows shows "Windows protected your PC", click <span class="ui">More info</span> → <span class="ui">Run anyway</span>. The script only works inside the project folder.</div></li>
+  <li>A file window opens. Choose the <code>.json</code> file IT sent and click <span class="ui">Open</span>.</li>
+  <li>Type the <b>company name</b> as it should appear on the sign-in button (for example <code>Acme</code>) and press <span class="ui">Enter</span>.</li>
+  <li>Type the <b>company email domain</b>, the part after the @ (for example <code>acme.com</code>), and press <span class="ui">Enter</span>.</li>
+  <li>Wait. The first build downloads tools and can take several minutes; later builds are faster. Messages scroll by; that's normal.</li>
+  <li>When it says <b>Done!</b>, the <span class="ui">setup-package</span> folder opens with <b>Communication Hub Work Setup 1.0.0.exe</b> in it. Press <span class="ui">Enter</span> to close the window.</li>
+</ol>
+<div class="check">Run the new installer on your own PC. The sign-in screen should show only <b>Sign in with <i>company</i> account</b>. Sign in with your work account to confirm it works before sharing it.</div>
+
+<h2>Share it</h2>
+<p>Give coworkers the <b>Communication Hub Work Setup</b> file through your usual channel: shared drive, Teams, intranet, or IT's deployment tool (silent install: <code>/S</code>). Share the whole <span class="ui">setup-package</span> folder with IT if they deploy it; it contains both guides and the installer.</p>
+<div class="warn">The installer contains the company's client file. Keep it inside the company: don't post it publicly or upload it to a public website or GitHub.</div>
+
+<h2>If something goes wrong</h2>
+<table>
+  <tr><th>The window says</th><th>What to do</th></tr>
+  <tr><td>Node.js isn't installed</td><td>Install the LTS version from nodejs.org, then double-click the script again. If you just installed it, restart the PC first.</td></tr>
+  <tr><td>This client is the "Web application" type</td><td>IT created the wrong kind of client. Ask them to redo Part 5 of their guide and choose <b>Desktop app</b>.</td></tr>
+  <tr><td>This file has no client ID/secret</td><td>The wrong file was chosen. Pick the one whose name starts with <code>client_secret_</code>.</td></tr>
+  <tr><td>doesn't look like an email domain</td><td>Type only the part after @, like <code>acme.com</code>.</td></tr>
+  <tr><td>npm install failed</td><td>Check the internet connection (and any company proxy), then try again.</td></tr>
+  <tr><td>The window closes immediately</td><td>Open the Start menu, type <b>PowerShell</b> and open it. Drag <span class="ui">Build work installer.cmd</span> into that window and press <span class="ui">Enter</span>. The steps run the same way, and any message stays on screen.</td></tr>
+</table>
+
+<h2>Updating later</h2>
+<ul>
+  <li><b>New Communication Hub version:</b> double-click the script again and choose the same <code>.json</code> file. Coworkers install the new file over the old one; they stay signed in.</li>
+  <li><b>IT replaced the client file:</b> run the script with the new file and share the new installer. Everyone will be asked to sign in again.</li>
+</ul>
+
+</main>
+</body>
+</html>

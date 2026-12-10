@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Communication Hub – Google Workspace setup for IT</title>
+<style>
+  :root { --text: #1f2328; --muted: #5b6474; --line: #dfe3ea; --accent: #2a55cc; --soft: #eef2fd; --warn: #fff6e0; --warn-line: #f0c36d; --ok: #e8f5ec; --ok-line: #8fcca2; }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); margin: 0; background: #f6f7fa; }
+  main { max-width: 820px; margin: 0 auto; padding: 40px 32px 64px; background: #fff; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  h2 { font-size: 21px; margin: 40px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16.5px; margin: 26px 0 6px; }
+  p { margin: 8px 0; }
+  .lead { color: var(--muted); font-size: 16px; margin-bottom: 20px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 12px 16px; background: var(--soft); border-radius: 10px; font-size: 14px; }
+  .meta b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  ol.steps { padding-left: 0; list-style: none; counter-reset: s; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 2px 0 12px 40px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 2px; width: 26px; height: 26px; border-radius: 50%;
+                          background: var(--accent); color: #fff; font-weight: 600; font-size: 13.5px; display: grid; place-items: center; }
+  ol.steps ul { margin: 4px 0; padding-left: 20px; }
+  .ui { font-weight: 600; background: #f1f3f7; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+  code, .val { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13.5px; background: #f1f3f7; border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+  .note, .warn, .check { border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-size: 14.5px; }
+  .note { background: var(--soft); border-left: 4px solid var(--accent); }
+  .warn { background: var(--warn); border-left: 4px solid var(--warn-line); }
+  .check { background: var(--ok); border-left: 4px solid var(--ok-line); }
+  .check::before { content: "✓ Check: "; font-weight: 700; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  th { background: #f6f7fa; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  .box { display: inline-block; width: 14px; height: 14px; border: 1.5px solid var(--muted); border-radius: 3px; vertical-align: -2px; margin-right: 8px; }
+  ul.checklist { list-style: none; padding-left: 0; }
+  ul.checklist li { padding: 3px 0; }
+  .fill { display: inline-block; min-width: 240px; border-bottom: 1px solid var(--muted); }
+  a { color: var(--accent); }
+  @media print {
+    body { background: #fff; font-size: 12.5px; }
+    main { padding: 0; max-width: none; }
+    h2 { break-before: auto; break-after: avoid; }
+    li, .note, .warn, .check, table { break-inside: avoid; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Communication Hub: Google Workspace setup</h1>
+<p class="lead">One-time setup for your company's IT team. It lets everyone in your Google Workspace sign in to the Communication Hub desktop app with their work account. No Google Cloud experience is needed; every click is written out below.</p>
+
+<div class="meta">
+  <div><b>Time</b>About 15 minutes</div>
+  <div><b>Cost</b>Free (no billing account needed)</div>
+  <div><b>Done once</b>Not per user, not per computer</div>
+  <div><b>You'll send back</b>One small file</div>
+</div>
+
+<h2>What this is and why it's needed</h2>
+<p>Communication Hub is a Windows app that shows Gmail, Google Calendar, Google Chat and Google Meet in one window. Google requires every app that reads Gmail or Chat to be registered as an <em>OAuth client</em>. Registering it inside your company's Google Workspace as an <b>Internal</b> app means:</p>
+<ul>
+  <li>Only accounts from your company can sign in with it.</li>
+  <li>Employees don't see an "unverified app" warning and don't have to sign in again every week.</li>
+  <li>Your company stays in control: you can see it, restrict it or switch it off at any time.</li>
+</ul>
+<p><b>How the app handles data:</b> Communication Hub runs only on each person's PC. There is no Communication Hub server; data goes directly between the PC and Google. People sign in in their own web browser on Google's normal sign-in page, so the app never sees passwords. Sign-in tokens are stored on the PC, encrypted with Windows data protection.</p>
+
+<h2>Before you start</h2>
+<ul class="checklist">
+  <li><span class="box"></span>A computer with a web browser (Chrome or Edge recommended).</li>
+  <li><span class="box"></span>A company Google account that is allowed to <b>create Google Cloud projects</b> in your organization. Usually a Workspace super admin has this, or anyone with the <span class="ui">Project Creator</span> role.</li>
+  <li><span class="box"></span>Optional, only for Part 6: a Workspace <b>super admin</b> account, to mark the app as trusted.</li>
+</ul>
+<div class="note">If your browser is signed in to several Google accounts, use a private (incognito/InPrivate) window and sign in only with the company admin account. That avoids creating things under the wrong account.</div>
+
+<!-- ============================================================ -->
+<h2>Part 1: Create a project</h2>
+<p>A "project" is just a folder in Google Cloud that holds the app's settings.</p>
+<ol class="steps">
+  <li>Go to <a href="https://console.cloud.google.com/">console.cloud.google.com</a> and sign in with your company admin account. If asked, accept the Terms of Service.</li>
+  <li>At the top of the page, click the <b>project picker</b> (next to the "Google Cloud" logo; it may say <span class="ui">Select a project</span>). In the window that opens, click <span class="ui">New project</span>.</li>
+  <li>Fill in:
+    <ul>
+      <li><b>Project name:</b> <code>Communication Hub</code></li>
+      <li><b>Organization</b> and <b>Location:</b> your company's domain (for example <code>yourcompany.com</code>). Don't choose "No organization".</li>
+    </ul>
+    Click <span class="ui">Create</span>.</li>
+  <li>Wait a few seconds for the "Create project" notification, then open the project picker again and select <b>Communication Hub</b>.</li>
+</ol>
+<div class="check">The project picker at the top of the page now says <b>Communication Hub</b>. Keep it selected for all the following parts.</div>
+
+<!-- ============================================================ -->
+<h2>Part 2: Turn on five Google APIs</h2>
+<p>These let the app reach mail, calendar, chat, meetings and coworker names.</p>
+<ol class="steps">
+  <li>Open the menu <span class="ui">☰</span> at the top left and choose <span class="ui">APIs &amp; Services</span> → <span class="ui">Library</span>.</li>
+  <li>In the search box type <code>Gmail API</code>, click the <b>Gmail API</b> result, then click <span class="ui">Enable</span>.</li>
+  <li>Go back to the Library (browser Back button, or menu → <span class="ui">APIs &amp; Services</span> → <span class="ui">Library</span>) and do the same for each of these:
+    <table>
+      <tr><th>Search for</th><th>Used for</th></tr>
+      <tr><td><b>Gmail API</b></td><td>Reading, sending and organizing mail</td></tr>
+      <tr><td><b>Google Calendar API</b></td><td>Calendar view and event reminders</td></tr>
+      <tr><td><b>Google Chat API</b></td><td>Chat spaces and direct messages</td></tr>
+      <tr><td><b>Google Meet REST API</b></td><td>Creating meeting links</td></tr>
+      <tr><td><b>People API</b></td><td>Showing coworkers' names and photos in Chat</td></tr>
+    </table>
+  </li>
+</ol>
+<div class="check">Menu → <span class="ui">APIs &amp; Services</span> → <span class="ui">Enabled APIs &amp; services</span> lists all five.</div>
+<div class="note">If Google asks you to set up billing for any of these, you can cancel: none of them need it at normal use.</div>
+
+<!-- ============================================================ -->
+<h2>Part 3: Set up the sign-in screen (Internal)</h2>
+<p>This is the screen employees see when they sign in, and where you make the app company-only.</p>
+<ol class="steps">
+  <li>Open the menu <span class="ui">☰</span> → <span class="ui">Google Auth Platform</span> (you can also type "Google Auth Platform" in the search bar at the top). If you see "Google Auth Platform not configured yet", click <span class="ui">Get started</span>.</li>
+  <li><b>App information:</b>
+    <ul>
+      <li><b>App name:</b> <code>Communication Hub</code></li>
+      <li><b>User support email:</b> choose your IT or admin email from the list.</li>
+    </ul>
+    Click <span class="ui">Next</span>.</li>
+  <li><b>Audience:</b> choose <span class="ui">Internal</span>. Click <span class="ui">Next</span>.
+    <div class="warn"><b>Important:</b> pick <b>Internal</b>, not External. Internal is what limits the app to your company and avoids Google's verification process and the weekly sign-out. If Internal is greyed out, the project isn't inside your company's organization: go back to Part 1 and recreate it with your company selected under <b>Organization</b>.</div></li>
+  <li><b>Contact information:</b> enter your IT email. Click <span class="ui">Next</span>.</li>
+  <li><b>Finish:</b> tick the box to agree to the Google API Services User Data Policy, click <span class="ui">Continue</span>, then <span class="ui">Create</span>.</li>
+</ol>
+<div class="check">Google Auth Platform → <span class="ui">Audience</span> shows <b>User type: Internal</b>.</div>
+
+<!-- ============================================================ -->
+<h2>Part 4: Configure Google Chat</h2>
+<p>Google requires this page to be filled in before any app can use Chat, even though Communication Hub only reads and sends messages as the signed-in person and doesn't add a bot to Chat.</p>
+<ol class="steps">
+  <li>Open the menu <span class="ui">☰</span> → <span class="ui">APIs &amp; Services</span> → <span class="ui">Enabled APIs &amp; services</span>, and click <b>Google Chat API</b>.</li>
+  <li>Click the <span class="ui">Configuration</span> tab.</li>
+  <li>Fill in:
+    <ul>
+      <li><b>App name:</b> <code>Communication Hub</code></li>
+      <li><b>Avatar URL:</b> any https link to a square image, for example your company logo, or Google's sample icon:<br><code>https://developers.google.com/chat/images/quickstart-app-avatar.png</code></li>
+      <li><b>Description:</b> <code>Communication Hub desktop app</code></li>
+    </ul></li>
+  <li>If there is an <b>Interactive features</b> switch, turn it <b>off</b>. Communication Hub doesn't need it.</li>
+  <li>Click <span class="ui">Save</span> at the bottom of the page.</li>
+</ol>
+<div class="check">The Configuration tab shows the app name you entered after you reload the page.</div>
+
+<!-- ============================================================ -->
+<h2>Part 5: Create the app's client file</h2>
+<ol class="steps">
+  <li>Open the menu <span class="ui">☰</span> → <span class="ui">Google Auth Platform</span> → <span class="ui">Clients</span>, then click <span class="ui">Create client</span> (or <span class="ui">+ Create client</span>).</li>
+  <li><b>Application type:</b> choose <span class="ui">Desktop app</span>.<br><b>Name:</b> <code>Communication Hub desktop</code>. Click <span class="ui">Create</span>.</li>
+  <li>A window titled "OAuth client created" appears. Click <span class="ui">Download JSON</span> <b>right away</b>, then close the window.
+    <div class="warn"><b>Download it now.</b> Google shows the file's secret only at this moment and can't show it again. If you closed the window without downloading, delete this client (trash icon in the Clients list) and create a new one.</div></li>
+  <li>Find the downloaded file (usually in your <b>Downloads</b> folder). Its name starts with <code>client_secret_</code> and ends with <code>.json</code>. Don't open or edit it.</li>
+</ol>
+<div class="check">Google Auth Platform → <span class="ui">Clients</span> lists <b>Communication Hub desktop</b>, type <b>Desktop</b>. Its <b>Client ID</b> ends in <code>.apps.googleusercontent.com</code>; you need it in Part 6 if you do that part.</div>
+
+<!-- ============================================================ -->
+<h2>Part 6 (only if needed): Mark the app as trusted</h2>
+<p>Skip this unless your company restricts third-party apps. If you're not sure, skip it and come back if an employee sees <i>"This app is blocked"</i> or <i>"Access blocked"</i> when signing in.</p>
+<ol class="steps">
+  <li>Go to <a href="https://admin.google.com/">admin.google.com</a> with a super admin account.</li>
+  <li>Open the menu <span class="ui">☰</span> → <span class="ui">Security</span> → <span class="ui">Access and data control</span> → <span class="ui">API controls</span>.</li>
+  <li>Under <b>App access control</b>, click <span class="ui">Manage Third-Party App Access</span>.</li>
+  <li>Under <b>Configured apps</b>, click <span class="ui">Add app</span> → <span class="ui">OAuth App Name Or Client ID</span>.</li>
+  <li>Paste the <b>Client ID</b> from Part 5, click <span class="ui">Search</span>, select <b>Communication Hub</b>, and tick its client ID. Click <span class="ui">Select</span>.</li>
+  <li>Choose who it applies to (your whole organization, or specific organizational units). Click <span class="ui">Continue</span>.</li>
+  <li>Choose <span class="ui">Trusted</span>, click <span class="ui">Continue</span>, then <span class="ui">Finish</span>.</li>
+</ol>
+<div class="note">Google says this can take up to 24 hours to apply, though it's usually much faster. Also check that <b>Google Chat</b> is turned on for the people who will use Communication Hub (Admin console → <span class="ui">Apps</span> → <span class="ui">Google Workspace</span> → <span class="ui">Google Chat</span>).</div>
+
+<!-- ============================================================ -->
+<h2>Part 7: Send back the file and two details</h2>
+<p>Send these to the person preparing the Communication Hub installer, through an internal channel (company email, Teams or a shared drive with restricted access). Don't post the file publicly.</p>
+<table>
+  <tr><th>What</th><th>Your answer</th></tr>
+  <tr><td>The downloaded <code>client_secret_….json</code> file from Part 5</td><td>Attached</td></tr>
+  <tr><td>Company name, as employees should see it on the sign-in button</td><td><span class="fill">&nbsp;</span></td></tr>
+  <tr><td>Company email domain (the part after @)</td><td><span class="fill">&nbsp;</span></td></tr>
+</table>
+<p>The file is built into the installer. Employees never see it or handle it: they install Communication Hub and click <b>Sign in with <i>your company</i> account</b>.</p>
+<div class="note"><b>Is it OK to build this file into the app?</b> Yes, this is how Google designed desktop sign-in. Google treats a desktop app's client file as not secret, because it ships inside the app. Accounts stay protected because every person signs in and approves access themselves on Google's page, and an Internal client only accepts accounts from your company.</div>
+
+<!-- ============================================================ -->
+<h2>Rolling it out to employees</h2>
+<ul>
+  <li>Share the installer, <b>Communication Hub Work Setup.exe</b>, the way you normally share software (shared drive, intranet, Intune or another deployment tool).</li>
+  <li>For a silent install, run it with <code>/S</code>. It installs for the current user and doesn't need admin rights.</li>
+  <li>The installer isn't code-signed yet, so Windows SmartScreen may warn the first time. Users click <span class="ui">More info</span> → <span class="ui">Run anyway</span>. Your deployment tool may not show this at all.</li>
+  <li>On first sign-in, each person sees Google's permission screen listing what Communication Hub can access, and clicks <span class="ui">Allow</span>. The first time they open Chat, it asks once more for the Chat permissions.</li>
+</ul>
+
+<h3>Permissions Communication Hub asks each person for</h3>
+<table>
+  <tr><th>Permission</th><th>Why</th></tr>
+  <tr><td><code>openid</code>, <code>email</code>, <code>profile</code></td><td>Show who is signed in</td></tr>
+  <tr><td><code>gmail.modify</code></td><td>Read, send, archive, label and trash mail (no permanent deletion)</td></tr>
+  <tr><td><code>calendar.events</code>, <code>calendar.calendarlist.readonly</code></td><td>Show calendars; create, edit and reply to events</td></tr>
+  <tr><td><code>meetings.space.created</code></td><td>Create Meet links</td></tr>
+  <tr><td><code>chat.spaces.readonly</code>, <code>chat.messages</code>, <code>chat.memberships.readonly</code>, <code>chat.users.readstate</code></td><td>List chats, read and send messages, show unread markers</td></tr>
+  <tr><td><code>directory.readonly</code></td><td>Show coworkers' names and photos in Chat</td></tr>
+</table>
+
+<h2>If something goes wrong</h2>
+<table>
+  <tr><th>Employee sees</th><th>What to do</th></tr>
+  <tr><td>"Access blocked: Communication Hub can only be used within its organization"</td><td>They signed in with a personal account. Sign in with the company account instead.</td></tr>
+  <tr><td>"This app is blocked" or "Access blocked: your admin…"</td><td>Do Part 6 (mark the app as Trusted), then wait a little and try again.</td></tr>
+  <tr><td>An error mentioning an API "has not been used in project" or "is disabled"</td><td>That API wasn't enabled in Part 2. Enable it, wait about 5 minutes, then try again.</td></tr>
+  <tr><td>Chat shows an error about the app not being configured</td><td>Complete Part 4 (Chat configuration) and click Save.</td></tr>
+  <tr><td>"Internal" was greyed out in Part 3</td><td>The project was created without your organization. Recreate it in Part 1 with your company selected.</td></tr>
+</table>
+
+<h2>Removing access later</h2>
+<ul>
+  <li><b>Switch the app off for everyone:</b> in Google Cloud, Google Auth Platform → <span class="ui">Clients</span>, delete <b>Communication Hub desktop</b>. All Communication Hub sign-ins stop working immediately.</li>
+  <li><b>Replace the file</b> (for example if it was shared by mistake): delete the client, do Part 5 again, and send the new file. A new installer is then built with it.</li>
+  <li><b>One person:</b> they can remove access at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>, or choose <b>Sign out</b> in Communication Hub.</li>
+</ul>
+
+</main>
+</body>
+</html>

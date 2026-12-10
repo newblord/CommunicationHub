@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'none'; object-src 'none'">
+  <title>Communication Hub</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Login: shown alone in a small window, no sidebar -->
+  <section id="login" class="login hidden" data-mode="main">
+    <div class="login-card">
+      <img src="../../assets/icon.png" alt="" class="login-logo">
+      <h1>Communication Hub</h1>
+      <p class="muted">Your mail, chat and meetings in one place</p>
+
+      <div class="login-step" data-step="main">
+        <div id="signin-buttons" class="signin-buttons"></div>
+        <p class="hint">Your web browser opens so you can sign in safely with Google.
+          Communication Hub never sees your password.</p>
+      </div>
+
+      <div class="login-step" data-step="wait">
+        <div class="spinner"></div>
+        <p>Finish signing in in your browser…</p>
+        <button id="signin-cancel" class="btn">Cancel</button>
+      </div>
+
+      <div class="login-step" data-step="setup">
+        <p class="setup-text">One-time setup: Communication Hub needs a Google OAuth client
+          (a <b>Desktop app</b> client from Google Cloud console). See <b>README.md</b> for the steps.</p>
+        <button id="import-client" class="btn primary">Choose client file…</button>
+      </div>
+
+      <p id="login-error" class="error"></p>
+    </div>
+  </section>
+
+  <!-- Main app, shown after sign-in -->
+  <div id="shell" class="shell hidden">
+    <nav id="nav" class="nav">
+      <div id="nav-items" class="nav-items"></div>
+      <div class="nav-spacer"></div>
+      <button id="account-btn" class="account-btn" title="Account and settings"></button>
+    </nav>
+    <main id="views" class="views"></main>
+  </div>
+
+  <div id="account-menu" class="popover hidden"></div>
+  <div id="toasts" class="toasts"></div>
+
+  <script src="util.js"></script>
+  <script src="mail.js"></script>
+  <script src="chat.js"></script>
+  <script src="calendar.js"></script>
+  <script src="meet.js"></script>
+  <script src="settings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
