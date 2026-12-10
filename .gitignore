@@ -1,5 +1,30 @@
+# Dependencies
 node_modules/
+
+# Built installers
 dist/
-# Google OAuth client files hold a client secret: keep them out of the repository.
+setup-package/*.exe
+setup-package/*.blockmap
+*.blockmap
+
+# Google OAuth client files hold a client secret: never commit them.
 google-oauth.json
 google-oauth-work.json
+# Company name and domain for the work installer
+work-account.json
+
+# Logs and temporary files
+npm-debug.log*
+*.log
+*.tmp
+
+# Local secrets and editor/tool settings
+.env
+.env.*
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# Windows
+Thumbs.db
+desktop.ini

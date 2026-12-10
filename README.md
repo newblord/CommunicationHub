@@ -1,18 +1,29 @@
 # Communication Hub
 
-Gmail, Google Chat and Google Meet in one desktop app. It's built on Google's official APIs, and you sign in through your normal web browser.
+Gmail, Google Calendar, Google Meet and Google Chat in one Windows desktop app, with a tray icon and an installer. It's built on Google's official APIs, and you sign in through your normal web browser. You can sign in to several Google accounts and switch between them.
 
-| Account type | Mail | Chat | Meet |
-|---|---|---|---|
-| Personal (@gmail.com etc.) | ✓ | — (Google doesn't offer Chat to other apps for personal accounts) | ✓ |
-| Google Workspace (work/school) | ✓ | ✓ | ✓ |
+| Account type | Mail | Calendar | Meet | Chat |
+|---|---|---|---|---|
+| Personal (@gmail.com etc.) | ✓ | ✓ | ✓ | — (Google doesn't offer Chat to other apps for personal accounts) |
+| Google Workspace (work/school) | ✓ | ✓ | ✓ | ✓ |
 
 The account type is detected automatically after sign-in.
 
+## Quick start
+
+You need [Node.js](https://nodejs.org/) 20 or later, and a Google OAuth client file (see the next section).
+
 ```
+git clone https://github.com/newblord/CommunicationHub.git
+cd CommunicationHub
 npm install
+node node_modules/electron/install.js
 npm start
 ```
+
+`node node_modules/electron/install.js` downloads Electron itself. Newer versions of npm skip that step during `npm install` unless install scripts are allowed; running it again is harmless.
+
+The client file (`google-oauth.json`) holds a secret, so it is **not** in this repository (see `.gitignore`). Put your own copy next to `package.json`, or click **Choose client file…** on the app's setup screen. Share it only privately.
 
 ## One-time setup: your Google OAuth client
 
@@ -97,7 +108,7 @@ If the company's admin restricts third-party apps, they can allow Communication 
   - See guests' replies and answer invitations (Yes / No / Maybe). Join Meet calls from the event.
 - **Notifications:**
   - New mail and chat messages show as Windows notifications; click one to open the message or chat.
-  - **Event reminders** show in their own pop-up window in the bottom-right corner, on top of other windows, and stay until you act on them: *Join* (events with a Meet link), *Open*, *Snooze* (5 min to 1 hour) or *Dismiss*. Several reminders stack in one window with *Dismiss all*. They work for every timed event, not just meetings. Times come from each event's own popup reminder, else the calendar's default, else 10 minutes before. All-day events, declined events and hidden calendars don't remind.
+  - **Event reminders** show in their own pop-up window on top of other windows (bottom right by default; see *Settings*), and stay until you act on them: *Join* (events with a Meet link), *Open*, *Snooze* (5 min to 1 hour) or *Dismiss*. Several reminders stack in one window with *Dismiss all*. They work for every timed event, not just meetings. Times come from each event's own popup reminder, else the calendar's default, else 10 minutes before. All-day events, declined events and hidden calendars don't remind.
   - Turn each kind and the sound on or off in **Settings**. *Send a test notification* checks Windows notifications; *Preview event reminders* shows the pop-up with a sample meeting (with *Join*) and a sample personal event. If Windows notifications don't pop up, check *Windows Settings → System → Notifications* and *Do not disturb*.
   - When running from source (`npm start`), the app adds a *Communication Hub (dev)* Start menu shortcut, because Windows only shows notifications for apps that have one.
 - Unread counts show on the sidebar and the tray icon.
@@ -130,9 +141,10 @@ Settings are saved in `settings.json` in the app's data folder (`%APPDATA%\Commu
 
 - Once you're signed in, minimizing or closing the window hides it to the system tray, and notifications keep coming. On the login screen, closing the window quits.
 - Click the tray icon to show or hide the window. Right-click it for:
+  - *Switch account* (when more than one account is signed in), with unread counts
   - Mail / Chat / Calendar / Meet, with unread counts
   - *Start with Windows*
-  - *Sign out*
+  - *Sign out* of the account on screen
   - *Quit*
 - `Ctrl+1` to `Ctrl+4` switch between views, in sidebar order. `Ctrl+,` opens Settings. `Ctrl+W` hides the window to the tray and `Ctrl+Q` quits.
 
@@ -148,6 +160,35 @@ If the build fails with `!include: could not open file`, the project folder's pa
 
 ## Files
 
-- `src/main/`: window, tray, sign-in (`auth.js`), API calls (`google.js`), sending mail (`mail.js`, `mime.js`)
-- `src/preload.js`: the bridge between the UI and the main process. Tokens never reach the UI.
-- `src/renderer/`: the UI (`app.js` shell and login, `util.js` helpers and notifications, `mail.js`, `chat.js`, `calendar.js`, `meet.js`)
+- `src/main/`: the main process
+  - `main.js`: window, tray, notifications, IPC and the self-tests below
+  - `auth.js`: Google sign-in and the signed-in accounts
+  - `google.js`: API calls, made as a specific account
+  - `background.js`: new-mail checks for accounts that aren't on screen
+  - `reminders.js`: the event reminder pop-up window
+  - `settings.js`: saved settings (`settings.json`)
+  - `mail.js`, `mime.js`: sending mail and saving attachments
+- `src/preload.js`, `src/reminder-preload.js`: the bridges between the UI and the main process. Tokens never reach the UI.
+- `src/renderer/`: the UI: `app.js` (shell, login, account menu), `util.js` (helpers, notifications), `mail.js`, `chat.js`, `calendar.js`, `meet.js`, `settings.js`, and `reminder.html`/`reminder.js` for the pop-up
+- `setup-package/`: printable guides for IT and for building the work installer
+- `build-work-installer.ps1`, `Build work installer.cmd`, `builder-work.js`: build the coworker installer
+
+Not in the repository: `google-oauth.json`, `google-oauth-work.json`, `work-account.json` (company details), `node_modules/`, and built installers (`dist/`, `setup-package/*.exe`).
+
+## Self-tests
+
+Set one of these environment variables before `npm start`. The app does the check, prints the result, and quits. None of them print message contents or your email address.
+
+| Variable | What it checks |
+|---|---|
+| `SMOKE_TEST=1` | Sign-in state and which screen shows |
+| `NOTIFY_TEST=1` | Sends one Windows notification and reports what Windows did |
+| `REMINDER_TEST=<file.png>` | Reminder pop-up: always on top, survives minimize, hide and crash; Snooze and Dismiss |
+| `PREVIEW_TEST=1` or `<file.png>` | The *Preview event reminders* button |
+| `POSITION_TEST=<file.png>` | Every reminder pop-up position |
+| `SETTINGS_TEST=<file.png>` | Settings, Mail and Calendar pictures in light and dark |
+| `MAIL_TEST=<file.png>` | Opens an email (`MAIL_INDEX` picks which) and checks images and sizing |
+| `MULTI_TEST=<file.png>` | Account switching, using a temporary stand-in second account that is removed afterwards |
+| `SHOT=<file.png>` | A picture of the main window |
+
+PNG files are written to the path you give, so use a folder outside the project.
