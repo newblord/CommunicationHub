@@ -1,6 +1,12 @@
 const {
   app, BrowserWindow, ipcMain, shell, Menu, Tray, nativeImage, dialog, Notification, nativeTheme,
 } = require('electron');
+
+// Self-test switches (README → Self-tests) only work when run from source. The installed app
+// ignores them, so nobody can start it in a test mode that adds stand-in accounts or saves screenshots.
+const TEST_SWITCHES = ['SMOKE_TEST', 'NOTIFY_TEST', 'REMINDER_TEST', 'PREVIEW_TEST', 'POSITION_TEST', 'SETTINGS_TEST',
+  'MAIL_TEST', 'MAIL_INDEX', 'MULTI_TEST', 'SHOT', 'BG_TEST'];
+if (app.isPackaged) for (const name of TEST_SWITCHES) delete process.env[name];
 const fs = require('fs');
 const path = require('path');
 const auth = require('./auth');

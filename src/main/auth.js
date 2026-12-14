@@ -366,6 +366,7 @@ async function signOutAll() {
 // Self-test only (MULTI_TEST): a stand-in second account that reuses the active account's tokens.
 // It never revokes anything when removed, and is dropped before the test ends.
 function testAddClone() {
+  if (app.isPackaged) return; // test helper: never in the installed app
   const a = active();
   if (!a) return null;
   const clone = JSON.parse(JSON.stringify(a));
@@ -374,6 +375,7 @@ function testAddClone() {
   return 'self-test-clone';
 }
 function testRemoveClone() {
+  if (app.isPackaged) return; // test helper: never in the installed app
   if (!account('self-test-clone')) return;
   dropAccount('self-test-clone');
   events.emit('changed');

@@ -88,6 +88,7 @@ function refresh() { setTimeout(tick, 1500); }
 
 /** Self-test only (BG_TEST): forget the newest unread email so the next check announces it again. */
 function testForgetNewest(id) {
+  if (require('electron').app.isPackaged) return; // test helper: never in the installed app
   const st = accts.get(id);
   const newest = st?.seen && [...st.seen][0];
   if (!newest) return false;
@@ -97,6 +98,9 @@ function testForgetNewest(id) {
 }
 
 /** Self-test only (BG_TEST): also watch read mail, so the test works on an inbox with nothing unread. */
-function testWatchReadMail() { query = 'in:inbox newer_than:14d'; }
+function testWatchReadMail() {
+  if (require('electron').app.isPackaged) return; // test helper: never in the installed app
+  query = 'in:inbox newer_than:14d';
+}
 
 module.exports = { init, refresh, unread, testForgetNewest, testWatchReadMail };

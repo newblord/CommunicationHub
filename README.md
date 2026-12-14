@@ -177,7 +177,7 @@ Not in the repository: `google-oauth.json`, `google-oauth-work.json`, `work-acco
 
 ## Self-tests
 
-Set one of these environment variables before `npm start`. The app does the check, prints the result, and quits. None of them print message contents or your email address.
+Set one of these environment variables before `npm start`. The app does the check, prints the result, and quits. None of them print message contents or your email address. They only work when run from source with `npm start`: the installed app ignores them.
 
 | Variable | What it checks |
 |---|---|
