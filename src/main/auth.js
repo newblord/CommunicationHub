@@ -97,24 +97,48 @@ function importClient(file) {
 // session.bin holds { v: 2, active, accounts: [...] }, encrypted with the Windows user's key.
 // Versions with a single account stored that one account's object directly; it's read the same way.
 
+// Saves run one after another, each with the accounts as they were when it was asked for, so a
+// slower save can never overwrite a newer one. Electron's encryption calls are asynchronous.
+let saving = Promise.resolve();
+let pendingSaves = 0;
+
 function saveSession() {
-  const file = userFile('session.bin');
-  if (!accounts.length) { try { fs.unlinkSync(file); } catch { /* already gone */ } return; }
-  const json = JSON.stringify({ v: 2, active: activeId, accounts });
-  const data = safeStorage.isEncryptionAvailable()
-    ? Buffer.concat([Buffer.from('ENC1'), safeStorage.encryptString(json)])
-    : Buffer.from(json);
-  fs.writeFileSync(file, data);
+  const json = accounts.length ? JSON.stringify({ v: 2, active: activeId, accounts }) : null;
+  pendingSaves++;
+  saving = saving.then(async () => {
+    const file = userFile('session.bin');
+    if (!json) { try { fs.unlinkSync(file); } catch { /* already gone */ } return; }
+    const data = (await safeStorage.isAsyncEncryptionAvailable())
+      ? Buffer.concat([Buffer.from('ENC1'), await safeStorage.encryptStringAsync(json)])
+      : Buffer.from(json);
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, data);
+    fs.renameSync(tmp, file);
+  }).catch((err) => console.error('Could not save sign-in:', err.message))
+    .finally(() => { pendingSaves--; });
+  return saving;
 }
 
-function loadSession() {
+/** Resolves once every save asked for so far is on disk. Null when nothing is waiting. */
+function savesPending() { return pendingSaves ? saving : null; }
+
+async function loadSession() {
   accounts = [];
   activeId = null;
   try {
     const buf = fs.readFileSync(userFile('session.bin'));
-    const json = JSON.parse(buf.subarray(0, 4).toString() === 'ENC1' ? safeStorage.decryptString(buf.subarray(4)) : buf.toString());
+    let text = buf.toString();
+    let reEncrypt = false;
+    if (buf.subarray(0, 4).toString() === 'ENC1') {
+      const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(buf.subarray(4));
+      text = result;
+      reEncrypt = shouldReEncrypt;
+    }
+    const json = JSON.parse(text);
     accounts = (json.v === 2 ? json.accounts : [json]).filter((a) => a?.refresh_token && idOf(a));
     activeId = accounts.some((a) => idOf(a) === json.active) ? json.active : idOf(accounts[0]);
+    // Windows asked for the key to be renewed: store the sign-in again with the current key.
+    if (reEncrypt && accounts.length) saveSession();
   } catch { /* no saved sign-in */ }
 }
 
@@ -383,6 +407,6 @@ function testRemoveClone() {
 
 module.exports = {
   testAddClone, testRemoveClone,
-  events, loadSession, state, signIn, connect, cancel, signOut, signOutAll, switchTo, getAccessToken, importClient,
+  events, loadSession, savesPending, state, signIn, connect, cancel, signOut, signOutAll, switchTo, getAccessToken, importClient,
   accountIds, accountSummary,
 };

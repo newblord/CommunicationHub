@@ -384,11 +384,16 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => showWindow());
-  app.on('before-quit', () => { isQuitting = true; });
+  app.on('before-quit', (e) => {
+    isQuitting = true;
+    // Finish writing the saved sign-in first, so a sign-out just before quitting isn't lost.
+    const pending = auth.savesPending();
+    if (pending) { e.preventDefault(); pending.finally(() => app.quit()); }
+  });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     ensureDevShortcut();
-    auth.loadSession();
+    await auth.loadSession();
     settings.load();
     // "Follow Windows" theme: tell the page when Windows switches between light and dark.
     nativeTheme.on('updated', () => { applyAppearance(); if (win) win.webContents.send('settings-changed', allSettings()); });
