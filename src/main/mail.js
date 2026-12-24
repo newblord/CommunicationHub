@@ -66,4 +66,4 @@ async function saveAttachment(win, { messageId, attachmentId, filename }) {
   return { saved: true, path: res.filePath };
 }
 
-module.exports = { pickAttachments, send, saveAttachment, savedFiles };
+module.exports = { pickAttachments, send, saveAttachment, savedFiles, pickedFiles };

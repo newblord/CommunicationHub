@@ -27,6 +27,22 @@ function h(tag, props, ...kids) {
 }
 
 const ICONS = {
+  blank: '',
+  more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4.2 4.2 0 0 0 7 0M9 9.5v.1M15 9.5v.1"/>',
+  thread: '<path d="M4 4h16v12H9l-5 4z"/><path d="M8 8h8M8 12h5"/>',
+  quote: '<path d="M5 6v12M9 8h11M9 12h11M9 16h6"/>',
+  tack: '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>',
+  mute: '<path d="M6 8a6 6 0 0 1 9.5-4.9M18 9c0 6 3 8 3 8H8M4 17s2-1.4 2.700-4.500M10 21h4M3 3l18 18"/>',
+  home: '<path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/>',
+  at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5.500a2.500 2.500 0 0 0 5 0V12a9 9 0 1 0-3.500 7.100"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  format: '<path d="M6 18 11 5h2l5 13M8 13.500h8"/>',
+  bold: '<path d="M7 5h6a3.500 3.500 0 0 1 0 7H7zM7 12h7a3.500 3.500 0 0 1 0 7H7z"/>',
+  italic: '<path d="M10 5h7M7 19h7M14 5l-4 14"/>',
+  strike: '<path d="M4 12h16M16.500 7.500C16 5.500 14 5 12 5c-2.500 0-4.500 1-4.500 3.500M7.500 16c.5 2 2.500 3 4.500 3 2.500 0 4.500-1 4.500-3.500"/>',
+  code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6v.1M4 12v.1M4 18v.1"/>',
   mail: '<path d="M3 6h18v12H3z"/><path d="m3 7 9 6 9-6"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   video: '<rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/>',
@@ -83,7 +99,7 @@ function icon(name, cls = '') {
 /** Calls a Google API through the main process. Throws on failure. */
 async function api(method, url, opts = {}) {
   // Tied to the account on screen: after switching accounts, late replies for the old one are refused.
-  const accountId = typeof App !== 'undefined' ? App.userId : null;
+  const accountId = opts.accountId || (typeof App !== 'undefined' ? App.userId : null);
   const r = await hub.api({ method, url, query: opts.query, body: opts.body, accountId });
   if (!r.ok) {
     const err = new Error(r.message || 'Request failed');
@@ -240,6 +256,45 @@ function errorState(message, retry) {
   return h('div', { class: 'empty error-state' },
     h('p', {}, message),
     retry ? h('button', { class: 'btn', onclick: retry }, 'Try again') : null);
+}
+
+/** The line between two panels: drag it, use the arrow keys, or double-click for the normal width.
+    p: { min, max, normal, label }. left: the panel is to the right of the line, so it grows leftwards. */
+function panelDivider(p, { root, width, resize, save, left = false }) {
+  const dir = left ? -1 : 1;
+  const el = h('div', {
+    class: 'divider', role: 'separator', tabindex: '0', title: 'Drag to resize. Double-click to reset.',
+    'aria-orientation': 'vertical', 'aria-label': p.label, 'aria-valuemin': p.min, 'aria-valuemax': p.max,
+  });
+  let drag = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, width: width(), moved: false };
+    el.setPointerCapture(e.pointerId);
+    root.classList.add('resizing');
+  });
+  const follow = (e) => {
+    if (!drag || (!drag.moved && e.clientX === drag.x)) return;
+    drag.moved = true;
+    resize(drag.width + dir * (e.clientX - drag.x));
+  };
+  el.addEventListener('pointermove', follow);
+  el.addEventListener('pointerup', follow); // end exactly where the button was released
+  el.addEventListener('lostpointercapture', () => {
+    if (drag?.moved) save();
+    drag = null;
+    root.classList.remove('resizing');
+  });
+  el.addEventListener('dblclick', () => { resize(p.normal); save(); });
+  el.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    e.stopPropagation();
+    resize(width() + dir * step);
+    save();
+  });
+  return el;
 }
 
 function toast(message, { error = false, action } = {}) {

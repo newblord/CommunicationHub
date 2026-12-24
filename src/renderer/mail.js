@@ -215,43 +215,13 @@ class MailView {
 
   saveWidths() { updateSetting({ mailPanels: this.widths }); }
 
-  /** The line between two panels: drag it, use the arrow keys, or double-click for the normal width. */
   divider(key) {
-    const p = PANELS[key];
-    const el = h('div', {
-      class: 'divider', role: 'separator', tabindex: '0', title: 'Drag to resize. Double-click to reset.',
-      'aria-orientation': 'vertical', 'aria-label': p.label, 'aria-valuemin': p.min, 'aria-valuemax': p.max,
+    return (this.dividers ||= {})[key] = panelDivider(PANELS[key], {
+      root: this.root,
+      width: () => this.fittedWidths()[key],
+      resize: (w) => this.resizePanel(key, w),
+      save: () => this.saveWidths(),
     });
-    let drag = null;
-    el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      drag = { x: e.clientX, width: this.fittedWidths()[key], moved: false };
-      el.setPointerCapture(e.pointerId);
-      this.root.classList.add('resizing');
-    });
-    const follow = (e) => {
-      if (!drag || (!drag.moved && e.clientX === drag.x)) return;
-      drag.moved = true;
-      this.resizePanel(key, drag.width + e.clientX - drag.x);
-    };
-    el.addEventListener('pointermove', follow);
-    el.addEventListener('pointerup', follow); // end exactly where the button was released
-    el.addEventListener('lostpointercapture', () => {
-      if (drag?.moved) this.saveWidths();
-      drag = null;
-      this.root.classList.remove('resizing');
-    });
-    el.addEventListener('dblclick', () => { this.resizePanel(key, p.normal); this.saveWidths(); });
-    el.addEventListener('keydown', (e) => {
-      const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      e.stopPropagation();
-      this.resizePanel(key, this.fittedWidths()[key] + step);
-      this.saveWidths();
-    });
-    (this.dividers ||= {})[key] = el;
-    return el;
   }
 
   showNoAccess() {

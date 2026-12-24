@@ -12,6 +12,7 @@ const path = require('path');
 const auth = require('./auth');
 const google = require('./google');
 const mail = require('./mail');
+const chat = require('./chat');
 const reminders = require('./reminders');
 const settings = require('./settings');
 const background = require('./background');
@@ -334,6 +335,11 @@ function registerIpc() {
     return mail.send(msg, auth.state().profile);
   }));
   handle('mail:save', (args) => attempt(() => mail.saveAttachment(win, args)));
+
+  // The page says which account it is showing, so a file can't go out as another one.
+  handle('chat:upload', (args) => attempt(() => chat.upload(args || {})));
+  handle('chat:preview', (args) => attempt(() => chat.preview(args || {})));
+  handle('chat:save', (args) => attempt(() => chat.save(win, args || {})));
 
   handle('shell:open', (url) => openExternal(url));
   handle('shell:showItem', (p) => { if (mail.savedFiles.has(p)) shell.showItemInFolder(p); });

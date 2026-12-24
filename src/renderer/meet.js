@@ -1,16 +1,26 @@
 'use strict';
-/* Meet view: create meetings (Meet API), list upcoming ones (Calendar API).
+/* Meet view: create meetings (Meet API), and list one day's meetings (Calendar API) under a strip of 7 days.
    The call itself opens in the browser — Google offers no API to join a Meet call from another app. */
 
 const meetLinkOf = (e) => e.hangoutLink
   || e.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri
   || null;
 
+// For meetings that run past midnight: "Dec 23, 11:00 PM".
+const fmtShortDay = (d) => d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+const STRIP_DAYS = 7;
+const STRIP_BEFORE = 3; // days shown before the middle one, which is today to begin with
+
 class MeetView {
   constructor(root, ctx) {
     this.root = root;
     this.ctx = ctx;
     this.events = [];
+    this.loadSeq = 0;
+    this.today = startOfDay(new Date());
+    this.middle = this.today;   // the day in the middle of the strip
+    this.selected = this.today; // the day whose meetings are listed
     this.render();
     this.loadEvents();
     // Reminders for all events (Meet calls included) come from the Calendar view.
@@ -20,6 +30,8 @@ class MeetView {
   stop() { this.timers.forEach(clearInterval); }
 
   activate() { this.loadEvents(true); }
+
+  get firstDay() { return addDays(this.middle, -STRIP_BEFORE); }
 
   /** Adds authuser so the browser opens the call with this same Google account. */
   withAccount(url) {
@@ -38,6 +50,17 @@ class MeetView {
     this.newBtn = h('button', { class: 'btn primary', onclick: () => this.newMeeting() }, icon('plus'), 'New meeting');
     this.created = h('div');
     this.list = h('div', { class: 'meet-list' }, spinner());
+    this.range = h('h2', { 'aria-live': 'polite' });
+    this.todayBtn = h('button', { class: 'btn', onclick: () => this.goTo(this.today, true) }, 'Today');
+    this.strip = h('div', { class: 'day-strip', role: 'group', 'aria-label': 'Choose a day' });
+    this.strip.addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      this.goTo(addDays(this.selected, step));
+      this.strip.querySelector('.selected')?.focus();
+    });
+    this.dayTitle = h('h3', { class: 'meet-day-title' });
 
     this.root.replaceChildren(h('div', { class: 'meet' },
       h('div', { class: 'meet-hero' },
@@ -50,9 +73,86 @@ class MeetView {
             icon('link'), this.codeInput, h('button', { class: 'btn' }, 'Join'))),
         this.created),
       h('div', { class: 'section-head' },
-        h('h2', {}, 'Upcoming'),
+        this.range,
+        this.todayBtn,
+        h('button', { class: 'icon-btn', title: 'Previous 7 days', 'aria-label': 'Previous 7 days', onclick: () => this.page(-1) }, icon('left')),
+        h('button', { class: 'icon-btn', title: 'Next 7 days', 'aria-label': 'Next 7 days', onclick: () => this.page(1) }, icon('right')),
         h('button', { class: 'icon-btn', title: 'Refresh', onclick: () => this.loadEvents() }, icon('refresh'))),
+      this.strip,
+      this.dayTitle,
       this.list));
+    this.renderStrip();
+  }
+
+  // ---------- moving between days ----------
+
+  /** Lists one day. The strip only moves when that day isn't on it, or to put today back in the middle. */
+  goTo(day, recenter = false) {
+    this.selected = startOfDay(day);
+    const before = this.middle;
+    const last = addDays(this.firstDay, STRIP_DAYS - 1);
+    if (recenter) this.middle = this.selected;
+    else if (this.selected < this.firstDay) this.middle = addDays(this.middle, -STRIP_DAYS);
+    else if (this.selected > last) this.middle = addDays(this.middle, STRIP_DAYS);
+    this.show(!sameDay(before, this.middle));
+  }
+
+  /** Back or forward a whole strip, keeping the same position on it. */
+  page(dir) {
+    this.middle = addDays(this.middle, dir * STRIP_DAYS);
+    this.selected = addDays(this.selected, dir * STRIP_DAYS);
+    this.show(true);
+  }
+
+  show(newDays) {
+    if (newDays) { this.events = []; this.loaded = false; }
+    this.renderStrip();
+    if (newDays || !this.loaded) this.loadEvents();
+    else this.renderEvents();
+  }
+
+  /** After midnight, move along with today if that's what was being shown. */
+  checkToday() {
+    const now = startOfDay(new Date());
+    if (sameDay(now, this.today)) return;
+    const following = sameDay(this.selected, this.today) && sameDay(this.middle, this.today);
+    this.today = now;
+    if (following) { this.selected = now; this.middle = now; }
+    this.renderStrip();
+  }
+
+  eventsOn(day) {
+    const next = addDays(day, 1);
+    return this.events.filter((e) => {
+      const { _start, _end } = eventTimes(e);
+      return _start < next && (_end > day || _start >= day);
+    });
+  }
+
+  renderStrip() {
+    const hadFocus = this.strip.contains(document.activeElement);
+    const days = Array.from({ length: STRIP_DAYS }, (_, i) => addDays(this.firstDay, i));
+    this.range.textContent = new Intl.DateTimeFormat([], { month: 'long', day: 'numeric', year: 'numeric' })
+      .formatRange(days[0], days[STRIP_DAYS - 1]);
+    this.todayBtn.disabled = sameDay(this.selected, this.today) && sameDay(this.middle, this.today);
+    this.strip.replaceChildren(...days.map((d) => {
+      const n = this.eventsOn(d).length;
+      const on = sameDay(d, this.selected);
+      const isToday = sameDay(d, this.today);
+      const full = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+      return h('button', {
+        class: `strip-day${on ? ' selected' : ''}${isToday ? ' today' : ''}${d < this.today ? ' past' : ''}`,
+        'aria-pressed': String(on),
+        'aria-label': `${full}${isToday ? ', today' : ''}${this.loaded ? `, ${n} ${n === 1 ? 'meeting' : 'meetings'}` : ''}`,
+        onclick: () => this.goTo(d),
+      },
+      h('span', { class: 'strip-dow' }, isToday ? 'Today' : d.toLocaleDateString([], { weekday: 'short' })),
+      h('span', { class: 'strip-num' }, d.getDate()),
+      h('span', { class: 'strip-count' }, n || ''));
+    }));
+    if (hadFocus) this.strip.querySelector('.selected')?.focus();
+    this.dayTitle.textContent = (sameDay(this.selected, this.today) ? 'Today, ' : '')
+      + this.selected.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   }
 
   async newMeeting() {
@@ -87,51 +187,53 @@ class MeetView {
 
   async loadEvents(quiet = false) {
     if (!this.ctx.state.access.calendar) {
-      this.list.replaceChildren(emptyState('calendar', 'Calendar access wasn\'t granted, so upcoming meetings can\'t be listed.'));
+      this.list.replaceChildren(emptyState('calendar', 'Calendar access wasn\'t granted, so your meetings can\'t be listed.'));
       return;
     }
+    this.checkToday();
     if (!quiet) this.list.replaceChildren(spinner());
+    const seq = ++this.loadSeq; // a slow reply for days no longer shown is dropped
     try {
-      const now = new Date();
       const r = await api('GET', `${CAL}/calendars/primary/events`, {
         query: {
-          timeMin: now.toISOString(),
-          timeMax: new Date(now.getTime() + 7 * 864e5).toISOString(),
+          timeMin: this.firstDay.toISOString(),
+          timeMax: addDays(this.firstDay, STRIP_DAYS).toISOString(),
           singleEvents: true,
           orderBy: 'startTime',
-          maxResults: 100,
+          maxResults: 250,
         },
       });
+      if (seq !== this.loadSeq) return;
       this.events = (r.items || []).filter((e) => e.status !== 'cancelled'
         && meetLinkOf(e)
         && e.attendees?.find((a) => a.self)?.responseStatus !== 'declined');
+      this.loaded = true;
+      this.renderStrip();
       this.renderEvents();
     } catch (e) {
-      if (!quiet) this.list.replaceChildren(errorState(explainError(e, 'Google Calendar API'), () => this.loadEvents()));
+      if (seq === this.loadSeq && (!quiet || !this.loaded)) this.list.replaceChildren(errorState(explainError(e, 'Google Calendar API'), () => this.loadEvents()));
     }
   }
 
   renderEvents() {
-    if (!this.events.length) {
-      this.list.replaceChildren(emptyState('calendar', 'No video meetings in the next 7 days'));
+    const events = this.eventsOn(this.selected);
+    if (!events.length) {
+      this.list.replaceChildren(emptyState('calendar', `No video meetings ${sameDay(this.selected, this.today) ? 'today' : 'on this day'}`));
       return;
     }
     const nodes = [];
-    let lastDay = '';
     const now = Date.now();
-    for (const e of this.events) {
-      const start = new Date(e.start.dateTime || `${e.start.date}T00:00:00`);
-      const end = new Date(e.end.dateTime || `${e.end.date}T00:00:00`);
-      const allDay = !e.start.dateTime;
-      const day = fmtDay(start);
-      if (day !== lastDay) { nodes.push(h('div', { class: 'day-label' }, day)); lastDay = day; }
+    for (const e of events) {
+      const { _allDay: allDay, _start: start, _end: end } = eventTimes(e);
       const live = start.getTime() <= now && now < end.getTime();
+      const ended = end.getTime() <= now;
       const link = meetLinkOf(e);
       const others = (e.attendees || []).filter((a) => !a.self && !a.resource).length;
-      nodes.push(h('div', { class: `event${live ? ' live' : ''}` },
-        h('div', { class: 'event-time' }, allDay ? 'All day' : `${fmtTime(start)} – ${fmtTime(end)}`),
+      nodes.push(h('div', { class: `event${live ? ' live' : ''}${ended ? ' ended' : ''}` },
+        h('div', { class: 'event-time' }, allDay ? 'All day' : sameDay(start, end) ? `${fmtTime(start)} – ${fmtTime(end)}` : `${fmtShortDay(start)} – ${fmtShortDay(end)}`),
         h('div', { class: 'event-main' },
-          h('div', { class: 'event-title' }, e.summary || '(No title)', live ? h('span', { class: 'pill' }, 'Now') : null),
+          h('div', { class: 'event-title' }, e.summary || '(No title)', live ? h('span', { class: 'pill' }, 'Now') : null,
+            ended ? h('span', { class: 'pill quiet' }, 'Ended') : null),
           h('div', { class: 'muted small' }, others ? `${others} other ${others === 1 ? 'guest' : 'guests'}` : 'Just you')),
         h('button', { class: 'icon-btn', title: 'Copy link', onclick: () => { navigator.clipboard.writeText(link); toast('Link copied'); } }, icon('copy')),
         h('button', { class: `btn${live ? ' primary' : ''}`, onclick: () => this.join(link) }, icon('video'), 'Join')));

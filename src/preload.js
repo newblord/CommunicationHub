@@ -26,6 +26,11 @@ contextBridge.exposeInMainWorld('hub', {
     send: (msg) => invoke('mail:send', msg),
     saveAttachment: (args) => invoke('mail:save', args),
   },
+  chat: {
+    upload: (args) => invoke('chat:upload', args),
+    preview: (args) => invoke('chat:preview', args),
+    save: (args) => invoke('chat:save', args),
+  },
   openExternal: (url) => invoke('shell:open', url),
   showItem: (p) => invoke('shell:showItem', p),
   setBadges: (b) => ipcRenderer.send('badges', b),

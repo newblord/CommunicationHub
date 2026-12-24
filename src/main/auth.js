@@ -18,12 +18,24 @@ const SCOPE = {
 const CALENDAR_SCOPES = [SCOPE.calendar, SCOPE.calendarList];
 const BASE_SCOPES = ['openid', 'email', 'profile', SCOPE.gmail, ...CALENDAR_SCOPES, SCOPE.meet];
 // Requested only for Workspace accounts, after the first sign-in (personal accounts can't use the Chat API).
+const CHAT = 'https://www.googleapis.com/auth/chat.';
 const CHAT_SCOPES = [
-  'https://www.googleapis.com/auth/chat.spaces.readonly',
-  'https://www.googleapis.com/auth/chat.messages',
-  'https://www.googleapis.com/auth/chat.memberships.readonly',
-  'https://www.googleapis.com/auth/chat.users.readstate',
+  `${CHAT}spaces`,                   // see, create and rename conversations, pin messages, history on/off
+  `${CHAT}messages`,                 // read, send, edit, delete, react, search
+  `${CHAT}memberships`,              // see, add and remove people, leave
+  `${CHAT}users.readstate`,          // read and unread
+  `${CHAT}users.spacesettings`,      // mute and notification choices
+  `${CHAT}users.sections`,           // sections in the conversation list
+  `${CHAT}users.availability`,       // your own status
+  `${CHAT}customemojis.readonly`,
   'https://www.googleapis.com/auth/directory.readonly', // names and photos of coworkers
+];
+// What Chat needs to work at all. Sign-ins from before the newer features were added have only these.
+const CHAT_CORE = [
+  [`${CHAT}spaces`, `${CHAT}spaces.readonly`],
+  [`${CHAT}messages`],
+  [`${CHAT}memberships`, `${CHAT}memberships.readonly`],
+  [`${CHAT}users.readstate`],
 ];
 
 const events = new EventEmitter();
@@ -169,7 +181,8 @@ function state() {
       calendar: has(SCOPE.calendar) || has(SCOPE.calendarRead),
       calendarFull: CALENDAR_SCOPES.every(has),
       meetCreate: has(SCOPE.meet),
-      chat: CHAT_SCOPES.every(has),
+      chat: CHAT_CORE.every((either) => either.some(has)),
+      chatFull: CHAT_SCOPES.every(has),
     },
   };
 }

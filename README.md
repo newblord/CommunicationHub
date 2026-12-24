@@ -47,7 +47,7 @@ Communication Hub talks to Google as an app that you register yourself. This tak
 ### Good to know
 - **Weekly sign-in:** while an *External* app is in **Testing**, Google expires the sign-in after 7 days, and you'll see the login screen again. *Internal* apps don't have this limit. Publishing an External app to production needs Google's review, because Gmail access is a restricted scope.
 - **Workspace admins** can block unverified third-party apps. If sign-in says the app is blocked, ask your admin to allow it under *Admin console → Security → API controls*.
-- **Chat permissions:** the first time you open Chat on a Workspace account, the app asks for extra Chat permissions in the browser. It asks once.
+- **Chat permissions:** the first time you open Chat on a Workspace account, the app asks for extra Chat permissions in the browser. It asks once. Sign-ins from before the newer Chat features keep working and show an **Allow** button that asks for the rest.
 - **Calendar permissions:** new sign-ins include full calendar access. If you signed in before Calendar was added, the Calendar view shows your main calendar read-only with an *Allow* button. Click it once to approve the extra calendar permissions.
 
 ## Personal and work accounts (two Google clients)
@@ -93,13 +93,19 @@ If the company's admin restricts third-party apps, they can allow Communication 
   - Reply, reply all, forward, and compose, with file attachments up to 25 MB.
   - Download attachments.
   - Emails show in a locked-down frame with no scripts. Web images load automatically (except in Spam); turn that off in Settings → Mail. Emails designed for a wider screen are shrunk to fit the reading pane.
-- **Chat (Workspace):**
-  - Spaces, group chats and direct messages, with unread markers and names and photos.
-  - Read and send messages, and load older ones.
-  - New messages are checked every few seconds.
+- **Chat (Workspace):** laid out and behaving like Google Chat on the web
+  - Home (every conversation, newest first, with an Unread switch), Mentions, and your own sections, which you can add to, rename and move conversations between
+  - Meeting chats have their own Meetings section, below Direct messages and Spaces
+  - Apps and agents show by name. If Google sends no name for one, *Name this app* in its menu sets one on this PC
+  - Threads open in a side panel, next to pinned messages, files, members and search. Messages sit in a centered column, and the lines beside the conversation can be dragged to resize the panels, as in Mail
+  - Formatting, emoji, @mentions, quotes, attachments (pick, paste or drag in) and Meet links
+  - React, edit, delete, forward, pin, copy a link, mark as unread
+  - Start direct messages, group chats and spaces; add or remove people; rename; history on or off; mute and notification choices; your status
+  - Google Chat's keyboard shortcuts, such as Enter to send, Up to edit your last message, `Ctrl+Shift+K` for a new chat and `/` to search
+  - Google doesn't offer these to other apps: typing dots, read receipts, starred messages, coworkers' status, calls inside Chat, the GIF picker and AI summaries. *Open in Google Chat* in a conversation's menu opens it on the web.
 - **Meet:**
   - Create a meeting link, or join with a code or link.
-  - See your next 7 days of meetings that have Meet links.
+  - See one day of meetings that have Meet links. The strip on top shows 7 days (3 before today, today, 3 after) with the number of meetings on each; click a day, or use the arrows to go back and forward.
   - Calls open in your browser, because Google has no API for joining a call from another app.
 - **Calendar:**
   - Week and agenda views across all your calendars, with checkboxes to show or hide each one.

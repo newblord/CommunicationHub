@@ -11,7 +11,7 @@ const ALLOWED_HOSTS = new Set([
 
 // accountId: which signed-in account to call as. The window passes the account it is showing, so a
 // request started just before switching accounts can never run as the other account.
-async function request({ method = 'GET', url, query, body, rawBody, contentType, accountId = null }) {
+async function request({ method = 'GET', url, query, body, rawBody, contentType, accountId = null, binary = false }) {
   let u;
   try { u = new URL(url); } catch { return { ok: false, status: 0, message: 'Bad URL' }; }
   if (u.protocol !== 'https:' || !ALLOWED_HOSTS.has(u.hostname)) {
@@ -34,6 +34,7 @@ async function request({ method = 'GET', url, query, body, rawBody, contentType,
   try {
     let res = await send(false);
     if (res.status === 401) res = await send(true);
+    if (binary && res.ok) return { ok: true, data: Buffer.from(await res.arrayBuffer()) };
     const text = await res.text();
     let data;
     try { data = text ? JSON.parse(text) : {}; } catch { data = text; }
