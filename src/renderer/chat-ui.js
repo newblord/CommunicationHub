@@ -136,7 +136,7 @@ function chatDialog(title, body, buttons) {
 
 const CHAT_INLINE = new RegExp([
   '`([^`\\n]+)`',                              // 1 code
-  '<((?:https?:|mailto:)[^<>|\\s]+)\\|([^<>]+)>', // 2, 3 link with its own text
+  '<((?:https?:|mailto:)[^<>|\\s]+)(?:\\|([^<>]+))?>', // 2, 3 link, maybe with its own text
   '<(users\\/[^<>\\s]+)>',                     // 4 mention
   '(?<![\\w*])\\*(?=\\S)([^*\\n]*[^*\\s])\\*(?![\\w*])', // 5 bold
   '(?<![\\w_/])_(?=\\S)([^_\\n]*[^_\\s])_(?![\\w_])',   // 6 italic
@@ -154,7 +154,7 @@ function chatText(text, { who, emoji }) {
     for (const m of s.matchAll(CHAT_INLINE)) {
       let node = null;
       if (m[1]) node = h('code', {}, m[1]);
-      else if (m[2]) node = h('a', { href: m[2], 'data-ext': '', title: m[2] }, m[3]);
+      else if (m[2]) node = h('a', { href: m[2], 'data-ext': '', title: m[2] }, m[3] || m[2].replace(/^mailto:/, ''));
       else if (m[4]) { const u = who(m[4]); node = h('span', { class: `mention${u.me ? ' me' : ''}` }, `@${u.name}`); }
       else if (m[5]) node = h('strong', {}, ...inline(m[5]));
       else if (m[6]) node = h('em', {}, ...inline(m[6]));

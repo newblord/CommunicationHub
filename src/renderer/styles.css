@@ -228,7 +228,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .compose-status { color: var(--muted); font-size: 13px; }
 
 /* ---------- chat ---------- */
-.view-chat { position: relative; --chat-column: 860px; }
+.view-chat { position: relative; --chat-column: 1100px; }
 .spaces-pane { width: var(--chat-spaces, 290px); flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
 .chat-top { display: flex; align-items: center; gap: 6px; padding: 12px 10px 0 12px; }
 .chat-top .btn.primary { padding: 7px 14px; }
@@ -263,6 +263,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .chat-section-name { flex: 1; display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 5px 8px; border-radius: 8px; cursor: pointer; text-align: left; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .chat-section-name:hover { background: var(--hover); }
 .chat-section-name .ic { width: 15px; height: 15px; }
+.show-all { display: block; border: 0; background: none; margin: 2px 0 0 38px; padding: 5px 10px; border-radius: 14px; cursor: pointer; font-size: 13px; color: var(--accent-text); }
+.show-all:hover { background: var(--hover); }
+.show-all.unread { font-weight: 700; }
+.show-all:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chat-none { padding: 8px 12px; }
 .avatar.square { border-radius: 28%; }
 .space-emoji { background: var(--bg); border-radius: 28%; color: inherit; }
@@ -312,7 +316,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .chat-msg.cont { padding-top: 1px; }
 .chat-msg:focus-visible .bubble { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chat-gutter { width: 32px; flex: none; }
-.chat-body { min-width: 0; max-width: min(78%, 680px); display: flex; flex-direction: column; align-items: flex-start; }
+.chat-body { min-width: 0; max-width: min(80%, 860px); display: flex; flex-direction: column; align-items: flex-start; }
 .chat-msg.mine { justify-content: flex-end; }
 .chat-msg.mine .chat-body { align-items: flex-end; }
 .chat-msg.editing .chat-body { flex: 1; align-items: stretch; }

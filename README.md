@@ -95,7 +95,8 @@ If the company's admin restricts third-party apps, they can allow Communication 
   - Emails show in a locked-down frame with no scripts. Web images load automatically (except in Spam); turn that off in Settings → Mail. Emails designed for a wider screen are shrunk to fit the reading pane.
 - **Chat (Workspace):** laid out and behaving like Google Chat on the web
   - Home (every conversation, newest first, with an Unread switch), Mentions, and your own sections, which you can add to, rename and move conversations between
-  - Meeting chats have their own Meetings section, below Direct messages and Spaces
+  - Chats with several people are under Group Messages, and meeting chats under Meetings
+  - Each section shows its 15 most recent conversations; *Show all* shows the rest. *Pin to top of section* in a conversation's menu keeps it at the top (saved on this PC)
   - Apps and agents show by name. If Google sends no name for one, *Name this app* in its menu sets one on this PC
   - Threads open in a side panel, next to pinned messages, files, members and search. Messages sit in a centered column, and the lines beside the conversation can be dragged to resize the panels, as in Mail
   - Formatting, emoji, @mentions, quotes, attachments (pick, paste or drag in) and Meet links

@@ -7,6 +7,8 @@
 const SPACE_KIND = { SPACE: 'Space', GROUP_CHAT: 'Group chat', DIRECT_MESSAGE: 'Direct message' };
 const ts = (iso) => (iso ? Date.parse(iso) : 0);
 const PAGE = 50;
+const OUR_SECTIONS = { GROUPS: 'Group Messages', MEETINGS: 'Meetings' }; // sections Google's API doesn't have
+const SECTION_MAX = 15; // conversations shown per section until you click Show all
 // Panel widths in Chat, in pixels. The conversation takes whatever is left, but never less than CONVO_MIN.
 const CHAT_PANELS = {
   spaces: { min: 200, max: 480, normal: 290, label: 'Resize the conversation list' },
@@ -42,6 +44,8 @@ class ChatView {
     this.spaces = [];
     this.sections = null;
     this.sectionOf = new Map();
+    this.showAll = new Set();    // sections opened up past SECTION_MAX
+    this.pinned = this.savedPins(); // spaces/x kept at the top of their section, in the order they were pinned
     this.collapsed = new Set();
     try { this.collapsed = new Set(JSON.parse(localStorage.getItem('chat-collapsed') || '[]')); } catch { /* none */ }
     this.filter = '';
@@ -205,7 +209,7 @@ class ChatView {
       const all = await this.listAll(`${CHAT}/spaces`, 'spaces', { pageSize: 200 });
       all.sort((a, b) => ts(b.lastActiveTime) - ts(a.lastActiveTime));
       this.spaces = all;
-      await this.resolveNames(all.slice(0, 100));
+      await this.resolveNames(all.filter((s, i) => i < 100 || this.pinned.has(s.name)));
       if (first && this.full) await this.loadSettings(all.slice(0, 60));
       await this.checkUnread(first);
       if (this.open) this.open = all.find((s) => s.name === this.open.name) || this.open;
@@ -462,12 +466,23 @@ class ChatView {
 
   get shownSections() {
     const list = [...(this.sections || [{ name: 'dm', type: 'DEFAULT_DIRECT_MESSAGES' }, { name: 'spaces', type: 'DEFAULT_SPACES' }, { name: 'apps', type: 'DEFAULT_APPS' }])];
-    // Meetings goes below Direct messages and Spaces, as in Google Chat, unless there already is a section by that name.
-    if (!list.some((x) => this.isMeetings(x))) list.splice(Math.max(...['DEFAULT_DIRECT_MESSAGES', 'DEFAULT_SPACES'].map((t) => list.findIndex((x) => x.type === t))) + 1, 0, { name: 'meetings', type: 'MEETINGS' });
+    // Two sections of our own: Group Messages below Direct messages, and Meetings below that and Spaces, as in
+    // Google Chat. If there already is a section by that name, it is used instead.
+    const after = (...types) => Math.max(...types.map((t) => list.findIndex((x) => x.type === t))) + 1;
+    if (!list.some((x) => this.isOurs('GROUPS', x))) list.splice(after('DEFAULT_DIRECT_MESSAGES'), 0, { name: 'groups', type: 'GROUPS' });
+    if (!list.some((x) => this.isOurs('MEETINGS', x))) list.splice(after('DEFAULT_DIRECT_MESSAGES', 'GROUPS', 'DEFAULT_SPACES'), 0, { name: 'meetings', type: 'MEETINGS' });
     return list;
   }
 
-  isMeetings(x) { return /^meetings$/i.test(this.sectionTitle(x)); }
+  /** Whether x is the section for type, by name, so one made in Google Chat counts too. */
+  isOurs(type, x) { return this.sectionTitle(x).toLowerCase() === OUR_SECTIONS[type]?.toLowerCase(); }
+
+  /** The kind of section a conversation belongs in when you haven't moved it. */
+  homeType(s) {
+    if (s.singleUserBotDm || this.appIn(s)) return 'DEFAULT_APPS';
+    if (this.isMeetingChat(s)) return 'MEETINGS';
+    return s.spaceType === 'GROUP_CHAT' ? 'GROUPS' : this.defaultType(s);
+  }
 
   /** Chats that belong to a meeting. Google turns threads off only for these and for some group chats from before 2022. */
   isMeetingChat(s) {
@@ -478,7 +493,7 @@ class ChatView {
   defaultType(s) { return s.spaceType === 'SPACE' ? 'DEFAULT_SPACES' : 'DEFAULT_DIRECT_MESSAGES'; }
 
   sectionTitle(x) {
-    return { DEFAULT_DIRECT_MESSAGES: 'Direct messages', DEFAULT_SPACES: 'Spaces', DEFAULT_APPS: 'Apps', MEETINGS: 'Meetings' }[x.type] || x.displayName
+    return { DEFAULT_DIRECT_MESSAGES: 'Direct messages', DEFAULT_SPACES: 'Spaces', DEFAULT_APPS: 'Apps', ...OUR_SECTIONS }[x.type] || x.displayName
       // Google's own sections have fixed ids, such as default-agents.
       || (x.name.match(/default-(.+)$/)?.[1] || 'section').replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
   }
@@ -486,10 +501,10 @@ class ChatView {
   sectionFor(s) {
     const all = this.shownSections;
     const own = all.find((x) => x.name === this.sectionOf.get(s.name));
-    if (this.isMeetingChat(s) && own?.type !== 'CUSTOM_SECTION') return all.find((x) => this.isMeetings(x)).name; // ones you moved stay put
-    if (own) return own.name;
-    const type = s.singleUserBotDm || this.appIn(s) ? 'DEFAULT_APPS' : this.defaultType(s);
-    return all.find((x) => x.type === type)?.name;
+    const home = this.homeType(s);
+    // Google files these under Direct messages or Spaces. Ones you moved to a section of your own stay there.
+    if (OUR_SECTIONS[home] && own?.type !== 'CUSTOM_SECTION') return all.find((x) => this.isOurs(home, x)).name;
+    return (own || all.find((x) => x.type === home))?.name;
   }
 
   renderSpaces() {
@@ -505,14 +520,24 @@ class ChatView {
     ];
     const match = this.spaces.filter((s) => !this.filter || this.spaceTitle(s).toLowerCase().includes(this.filter));
     for (const x of this.shownSections) {
-      const list = match.filter((s) => this.sectionFor(s) === x.name);
-      if (!list.length && (this.filter || ['DEFAULT_APPS', 'MEETINGS'].includes(x.type))) continue;
+      const mine = match.filter((s) => this.sectionFor(s) === x.name);
+      const top = [...this.pinned].map((name) => mine.find((s) => s.name === name)).filter(Boolean);
+      const list = [...top, ...mine.filter((s) => !this.pinned.has(s.name))];
+      const max = Math.max(SECTION_MAX, top.length); // pinned ones are never hidden
+      if (!list.length && (this.filter || x.type === 'DEFAULT_APPS' || OUR_SECTIONS[x.type])) continue;
       const shut = this.collapsed.has(x.name) && !this.filter;
       nodes.push(h('div', { class: 'chat-section' },
         h('button', { class: 'chat-section-name', 'data-key': x.name, 'aria-expanded': String(!shut), onclick: () => this.toggleSection(x) }, icon(shut ? 'right' : 'down'), this.sectionTitle(x)),
         this.sections ? h('button', { class: 'icon-btn mini', title: 'Section options', onclick: (e) => this.sectionMenu(e.currentTarget, x) }, icon('more')) : null));
       // A closed section still shows what's unread, as in Google Chat.
-      for (const s of shut ? list.filter((y) => this.isUnread(y) && !this.isMuted(y)) : list) nodes.push(this.spaceRow(s));
+      const news = (y) => this.isUnread(y) && !this.isMuted(y);
+      const all = this.showAll.has(x.name);
+      const cut = !shut && !this.filter && !all && list.length > max;
+      for (const s of shut ? list.filter(news) : cut ? list.slice(0, max) : list) nodes.push(this.spaceRow(s));
+      if (shut || this.filter || list.length <= max) continue;
+      const hidden = cut ? list.slice(max).filter(news).length : 0;
+      nodes.push(h('button', { class: `show-all${hidden ? ' unread' : ''}`, 'data-key': `all:${x.name}`, onclick: () => this.toggleAll(x, list) },
+        all ? 'Show less' : `Show all (${list.length})${hidden ? ` · ${hidden} unread` : ''}`));
     }
     if (this.filter && !match.length) nodes.push(h('p', { class: 'muted small chat-none' }, 'No conversations match'));
     this.spaceList.replaceChildren(...nodes);
@@ -533,6 +558,7 @@ class ChatView {
     },
     this.spaceIcon(s, 28),
     h('div', { class: 'space-title' }, this.spaceTitle(s)),
+    this.pinned.has(s.name) ? icon('tack', 'mute-ic') : null,
     muted ? icon('mute', 'mute-ic') : null,
     un && !muted ? h('span', { class: 'space-count' }, mention ? '@' : '', count > 24 ? '25+' : String(count)) : null,
     h('button', { class: 'icon-btn mini space-more', title: 'Conversation options', onclick: (e) => { e.stopPropagation(); this.spaceMenu(e.currentTarget, s); } }, icon('more')));
@@ -544,12 +570,33 @@ class ChatView {
     this.renderSpaces();
   }
 
+  // Google doesn't let other apps pin conversations, so these are kept on this PC, per account.
+  savedPins() {
+    try { return new Set(JSON.parse(localStorage.getItem(`chat-pinned-${this.accountId}`) || '[]')); } catch { return new Set(); }
+  }
+
+  togglePinned(s) {
+    if (!this.pinned.delete(s.name)) this.pinned.add(s.name);
+    localStorage.setItem(`chat-pinned-${this.accountId}`, JSON.stringify([...this.pinned]));
+    this.renderSpaces();
+  }
+
+  async toggleAll(x, list) {
+    if (!this.showAll.delete(x.name)) this.showAll.add(x.name);
+    this.renderSpaces();
+    if (!this.showAll.has(x.name)) { // back to the top of the section, which may have scrolled away
+      this.spaceList.querySelector(`[data-key="${CSS.escape(x.name)}"]`)?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    try { await this.resolveNames(list); this.renderSpaces(); } catch { /* names are tried again with the next refresh */ }
+  }
+
   sectionMenu(anchor, x) {
     const custom = x.type === 'CUSTOM_SECTION';
     popupMenu(anchor, [
       { label: 'New section', icon: 'plus', run: () => this.nameDialog('New section', '', 'Create', async (displayName) => { await api('POST', `${CHAT}/users/me/sections`, { body: { type: 'CUSTOM_SECTION', displayName } }); await this.loadSections(); }) },
       custom ? { label: 'Rename section', icon: 'pen', run: () => this.nameDialog('Rename section', x.displayName, 'Save', async (displayName) => { await api('PATCH', `${CHAT}/${x.name}`, { query: { updateMask: 'display_name' }, body: { displayName } }); await this.loadSections(); }) } : null,
-      custom ? { label: 'Delete section', icon: 'trash', danger: true, run: () => chatDialog(`Delete “${x.displayName}”?`, h('p', {}, 'Its conversations are kept, and go back to Direct messages, Spaces and Meetings.'), [{ label: 'Delete', danger: true, run: async () => { await api('DELETE', `${CHAT}/${x.name}`); await this.loadSections(); } }]) } : null,
+      custom ? { label: 'Delete section', icon: 'trash', danger: true, run: () => chatDialog(`Delete “${x.displayName}”?`, h('p', {}, 'Its conversations are kept, and go back to the sections they came from.'), [{ label: 'Delete', danger: true, run: async () => { await api('DELETE', `${CHAT}/${x.name}`); await this.loadSections(); } }]) } : null,
     ]);
   }
 
@@ -573,6 +620,7 @@ class ChatView {
       } catch (e) { chatError(e); }
     };
     popupMenu(anchor, [
+      this.pinned.has(s.name) ? { label: 'Unpin from top', icon: 'tack', run: () => this.togglePinned(s) } : { label: 'Pin to top of section', icon: 'tack', run: () => this.togglePinned(s) },
       this.isUnread(s) ? { label: 'Mark as read', icon: 'check', run: () => this.markSpaceRead(s) } : { label: 'Mark as unread', icon: 'unread', run: () => this.markUnread(s) },
       this.full && set ? { label: muted ? 'Unmute' : 'Mute', icon: muted ? 'bell' : 'mute', run: () => change({ muteSetting: muted ? 'UNMUTED' : 'MUTED' }, 'mute_setting') } : null,
       this.full && set && s.spaceType === 'SPACE' ? { label: 'Notifications', icon: 'bell', note: NOTIFY_LABEL[set.notificationSetting], run: () => popupMenu(this.spaceList.querySelector(`[data-key="${CSS.escape(s.name)}"]`) || this.spaceList, Object.entries(NOTIFY_LABEL).map(([k, label]) => ({ label, checked: set.notificationSetting === k, run: () => change({ notificationSetting: k }, 'notification_setting') }))) } : null,
@@ -597,15 +645,15 @@ class ChatView {
 
   moveMenu(s) {
     const row = this.spaceList.querySelector(`[data-key="${CSS.escape(s.name)}"]`) || this.spaceList;
-    const home = this.isMeetingChat(s) ? 'MEETINGS' : this.defaultType(s);
-    popupMenu(row, this.shownSections.filter((x) => x.type === 'CUSTOM_SECTION' || x.name === this.sectionFor(s) || x.type === home || (home === 'MEETINGS' && this.isMeetings(x))).map((x) => ({
+    const home = this.homeType(s);
+    popupMenu(row, this.shownSections.filter((x) => x.type === 'CUSTOM_SECTION' || x.name === this.sectionFor(s) || x.type === home || this.isOurs(home, x)).map((x) => ({
       label: this.sectionTitle(x), checked: x.name === this.sectionFor(s),
       run: async () => {
         try {
           const r = await api('GET', `${CHAT}/users/me/sections/-/items`, { query: { filter: `space = ${s.name}` } });
           const item = r.sectionItems?.[0];
           if (!item) throw new Error('Google Chat hasn\'t listed this conversation yet. Try again in a minute.');
-          await api('POST', `${CHAT}/${item.name}:move`, { body: { targetSection: x.type === 'MEETINGS' ? this.sections.find((y) => y.type === this.defaultType(s)).name : x.name } });
+          await api('POST', `${CHAT}/${item.name}:move`, { body: { targetSection: OUR_SECTIONS[x.type] ? this.sections.find((y) => y.type === this.defaultType(s)).name : x.name } });
           await this.loadSections();
         } catch (e) { chatError(e); }
       },
@@ -869,7 +917,7 @@ class ChatView {
     return [
       { label: 'View members', icon: 'people', run: () => this.showSide('members') },
       this.full && s.spaceType !== 'DIRECT_MESSAGE' ? { label: 'Add people', icon: 'plus', run: () => this.addPeople(s) } : null,
-      { label: 'Conversation options', icon: 'settings', note: 'Mark unread, mute, notifications', run: () => this.spaceMenu(this.head.querySelector('.convo-name'), s) },
+      { label: 'Conversation options', icon: 'settings', note: 'Pin, mark unread, mute, notifications', run: () => this.spaceMenu(this.head.querySelector('.convo-name'), s) },
     ];
   }
 
@@ -1296,7 +1344,7 @@ class ChatView {
       const name = id === this.meName ? this.ctx.state.profile.name : this.personName({ name: id });
       mentions.set(name, id);
       return `@${name}`;
-    });
+    }).replace(/<(https?:[^<>|\s]+)>/g, '$1'); // plain links come back in brackets
     return { text, mentions };
   }
 
@@ -1694,7 +1742,7 @@ class ChatView {
     if (e.key === '/') { e.preventDefault(); this.filterInput.focus(); }
     if (['ArrowDown', 'ArrowUp'].includes(e.key) && this.spaceList.contains(e.target)) {
       e.preventDefault();
-      const all = [...this.spaceList.querySelectorAll(e.shiftKey ? '.space.unread' : '.space, .chat-section-name')];
+      const all = [...this.spaceList.querySelectorAll(e.shiftKey ? '.space.unread' : '.space, .chat-section-name, .show-all')];
       const at = all.indexOf(e.target);
       (all[at + (e.key === 'ArrowDown' ? 1 : -1)] || all[at])?.focus();
     }
