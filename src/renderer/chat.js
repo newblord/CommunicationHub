@@ -26,7 +26,7 @@ class ChatView {
     this.ctx = ctx;
     this.timers = [];
     this.people = new Map();     // users/123 -> { name, photo, email }
-    this.spaceUsers = new Map(); // spaces/x -> the other people and apps in it, which name unnamed chats
+    this.spaceUsers = new Map(); // spaces/x -> the other people in it (or the app, if there are none), who name unnamed chats
     this.appTried = new Map();   // spaces/x -> lastActiveTime when its app's name was last looked for
     this.appNames = this.savedAppNames();
     this.unread = new Map();     // spaces/x -> { count, mention }
@@ -233,7 +233,8 @@ class ChatView {
     need.forEach((s, i) => {
       if (!users[i]) return; // try again next time
       const others = users[i].filter((u) => u.name !== this.meName);
-      this.spaceUsers.set(s.name, others);
+      const people = others.filter((u) => u.type !== 'BOT');
+      this.spaceUsers.set(s.name, people.length ? people : others); // apps added to a chat aren't part of its name
     });
     await this.findAppNames(spaces);
   }
