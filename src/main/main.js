@@ -14,6 +14,7 @@ const google = require('./google');
 const mail = require('./mail');
 const chat = require('./chat');
 const gifs = require('./gifs');
+const meeting = require('./meeting');
 const reminders = require('./reminders');
 const settings = require('./settings');
 const background = require('./background');
@@ -177,6 +178,7 @@ function quitApp() {
 }
 
 function openExternal(url) {
+  if (meeting.isMeeting(url)) { meeting.open(url); return; }
   if (/^(https:|http:|mailto:)/i.test(String(url))) shell.openExternal(url);
 }
 

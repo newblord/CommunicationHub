@@ -478,7 +478,7 @@ class CalendarView {
     const u = new URL(link);
     u.searchParams.set('authuser', this.ctx.state.profile.email);
     hub.openExternal(u.toString());
-    toast('Opening the meeting in your browser…');
+    toast('Opening the meeting…');
   }
 
   eventUrl(e) { return `${CAL}/calendars/${encodeURIComponent(e._cal.id)}/events/${encodeURIComponent(e.id)}`; }

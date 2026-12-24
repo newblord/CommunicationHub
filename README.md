@@ -117,7 +117,7 @@ What you search for goes to KLIPY, with no name or account. GIFs from the search
 - **Meet:**
   - Create a meeting link, or join with a code or link.
   - See one day of meetings that have Meet links. The strip on top shows 7 days (3 before today, today, 3 after) with the number of meetings on each; click a day, or use the arrows to go back and forward.
-  - Calls open in your browser, because Google has no API for joining a call from another app.
+  - Calls open in a pop-up window of their own, without tabs or an address bar. Google doesn't let other apps host a call, so the window belongs to your default browser (Chrome, Edge or Brave), where you're already signed in. With any other default browser, calls open in a normal tab.
 - **Calendar:**
   - Week and agenda views across all your calendars, with checkboxes to show or hide each one.
   - A small month calendar in the sidebar, like Google Calendar's: click any date to jump to it, and use its arrows to look at other months. Today is circled and the week on screen is highlighted.

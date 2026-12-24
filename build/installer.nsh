@@ -34,11 +34,11 @@
       ${Next}
     ${EndIf}
 
-    ; Still open: end it.
+    ; Still open: end it. Not with /T, which would also end a browser the app started for a meeting.
     StrCpy $R7 0
     ${While} $R9 == 0
       IntOp $R7 $R7 + 1
-      nsExec::Exec `"$SYSDIR\taskkill.exe" /F /T /FI "SESSION eq $R8" /IM "${APP_EXECUTABLE_FILENAME}"`
+      nsExec::Exec `"$SYSDIR\taskkill.exe" /F /FI "SESSION eq $R8" /IM "${APP_EXECUTABLE_FILENAME}"`
       Pop $R9
       Sleep 700
       !insertmacro hubFind $R9

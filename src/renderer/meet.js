@@ -1,6 +1,6 @@
 'use strict';
 /* Meet view: create meetings (Meet API), and list one day's meetings (Calendar API) under a strip of 7 days.
-   The call itself opens in the browser — Google offers no API to join a Meet call from another app. */
+   The call itself opens in a pop-up window (src/main/meeting.js). */
 
 const meetLinkOf = (e) => e.hangoutLink
   || e.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri
@@ -42,7 +42,7 @@ class MeetView {
 
   join(url) {
     hub.openExternal(this.withAccount(url));
-    toast('Opening the meeting in your browser…');
+    toast('Opening the meeting…');
   }
 
   render() {
@@ -65,7 +65,7 @@ class MeetView {
     this.root.replaceChildren(h('div', { class: 'meet' },
       h('div', { class: 'meet-hero' },
         h('h1', {}, 'Meetings'),
-        h('p', { class: 'muted' }, 'Start or join a video call. Calls open in your web browser, signed in as ',
+        h('p', { class: 'muted' }, 'Start or join a video call. Calls open in their own window, signed in as ',
           h('b', {}, this.ctx.state.profile.email), '.'),
         h('div', { class: 'meet-actions' },
           this.newBtn,
