@@ -67,7 +67,7 @@ Optional `work-account.json` names the company and limits the work sign-in to it
 { "name": "Acme", "domain": "acme.com" }
 ```
 
-**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.1.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
+**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.2.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
 
 **Creating the work client** (sign in to <https://console.cloud.google.com/> with your *work* account; if it says you can't create projects, ask IT to do these steps or to give you the *Project Creator* role):
 
@@ -79,8 +79,8 @@ Optional `work-account.json` names the company and limits the work sign-in to it
 
 **Installers:**
 
-- `npm run dist` → `Communication Hub Setup 1.1.0.exe`: includes every client file present (yours: personal + work buttons).
-- `npm run dist:work` → `Communication Hub Work Setup 1.1.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
+- `npm run dist` → `Communication Hub Setup 1.2.0.exe`: includes every client file present (yours: personal + work buttons).
+- `npm run dist:work` → `Communication Hub Work Setup 1.2.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
 
 If the company's admin restricts third-party apps, they can allow Communication Hub under *Admin console → Security → API controls → Manage third-party app access* (search for the client ID).
 
@@ -109,6 +109,7 @@ What you search for goes to KLIPY, with no name or account. GIFs from the search
   - Drag a section's name to rearrange the sections, or use *Move section up* and *Move section down* in its menu. Google Chat gets the same order; Group Messages and Meetings exist only here, so their place is saved on this PC
   - Apps and agents show by name. If Google sends no name for one, *Name this app* in its menu sets one on this PC
   - Threads open in a side panel, next to pinned messages, files, members and search. Messages sit in a centered column, and the lines beside the conversation can be dragged to resize the panels, as in Mail
+  - Point at an @name to see that person's card (photo, email, and job title, phone and location when your company directory has them); click it to open a direct message with them
   - Formatting, emoji, @mentions, quotes, attachments (pick, paste or drag in), GIFs (see *GIF search* below) and Meet links
   - React, edit, delete, forward, pin, copy a link, mark as unread
   - Start direct messages, group chats and spaces; add or remove people; rename; history on or off; mute and notification choices; your status
@@ -172,7 +173,7 @@ Settings are saved in `settings.json` in the app's data folder (`%APPDATA%\Commu
 npm run dist
 ```
 
-This writes `dist/Communication Hub Setup 1.1.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*. If Communication Hub is open, the installer closes it before it starts copying files, and so does the uninstaller (`build/installer.nsh`).
+This writes `dist/Communication Hub Setup 1.2.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*. If Communication Hub is open, the installer closes it before it starts copying files, and so does the uninstaller (`build/installer.nsh`).
 
 If the build fails with `!include: could not open file`, the project folder's path is too long for the installer compiler (Windows' 260-character limit). Build from a folder with a shorter path.
 

@@ -54,6 +54,15 @@ function popup(anchor, el, { onClose } = {}) {
   return el;
 }
 
+/** Shows a small card beside the mouse. The mouse passes through it, so it's never in the way of a click. */
+function hoverCard(x, y, el) {
+  el.classList.add('hover-card');
+  document.body.append(el);
+  const r = el.getBoundingClientRect();
+  el.style.left = `${Math.max(8, x + 14 + r.width <= innerWidth - 8 ? x + 14 : x - r.width - 10)}px`;
+  el.style.top = `${Math.max(8, y + 16 + r.height <= innerHeight - 8 ? y + 16 : y - r.height - 10)}px`;
+}
+
 /** items: { label, icon, run, checked, danger, note } | '-' | null */
 function popupMenu(anchor, items) {
   const shown = items.filter(Boolean);
@@ -225,7 +234,7 @@ function chatText(text, { who, emoji, plain: typed }) {
       let node = null;
       if (m[1]) node = h('code', {}, putBack(m[1], '\\'));
       else if (m[2]) node = h('a', { href: putBack(m[2]), 'data-ext': '', title: putBack(m[2]) }, putBack(m[3] || m[2].replace(/^mailto:/, '')));
-      else if (m[4]) { const u = who(m[4]); node = h('span', { class: `mention${u.me ? ' me' : ''}` }, `@${u.name}`); }
+      else if (m[4]) { const u = who(m[4]); node = h('span', { class: `mention${u.me ? ' me' : ''}`, ...u.attrs }, `@${u.name}`); }
       else if (m[5]) node = h('strong', {}, ...inline(m[5]));
       else if (m[6]) node = h('em', {}, ...inline(m[6]));
       else if (m[7]) node = h('s', {}, ...inline(m[7]));

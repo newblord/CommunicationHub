@@ -43,6 +43,7 @@ class ChatView {
     this.drafts = new Map();     // conversation or thread -> { text, mentions }
     this.pins = new Map();       // spaces/x -> Map(message -> pin)
     this.pending = new Map();    // spaces/x -> [messages still being sent, or that failed]
+    this.profiles = new Map();   // users/123 -> what the company directory says about them (or a promise of it)
     this.customEmoji = [];
     this.spaces = [];
     this.sections = null;
@@ -62,7 +63,9 @@ class ChatView {
     this.openSeq = 0;
     this.hadAccess = ctx.state.access.chat;
     this.hadFull = this.full;
-    this.onKey = (e) => this.shortcut(e);
+    this.onKey = (e) => { this.hidePerson(); this.shortcut(e); };
+    this.onHover = (e) => this.hoverPerson(e);
+    this.offHover = () => this.hidePerson();
     this.onFocus = () => this.checkReadElsewhere(); // back from the browser, perhaps
     this.render();
   }
@@ -76,6 +79,9 @@ class ChatView {
     this.timers = [];
     document.removeEventListener('keydown', this.onKey);
     window.removeEventListener('focus', this.onFocus);
+    this.root.removeEventListener('pointermove', this.onHover);
+    for (const e of ['pointerleave', 'wheel', 'pointerdown']) this.root.removeEventListener(e, this.offHover);
+    this.hidePerson();
     this.sizeWatch?.disconnect();
     closePopup();
   }
@@ -121,6 +127,8 @@ class ChatView {
     this.applyWidths();
     document.addEventListener('keydown', this.onKey);
     window.addEventListener('focus', this.onFocus);
+    this.root.addEventListener('pointermove', this.onHover);
+    for (const e of ['pointerleave', 'wheel', 'pointerdown']) this.root.addEventListener(e, this.offHover, { passive: true });
 
     this.loadSpaces(true);
     if (this.full) {
@@ -1274,9 +1282,99 @@ class ChatView {
   textOptions(m) {
     const extra = new Map((m.annotations || []).filter((a) => a.customEmojiMetadata?.customEmoji).map((a) => [String(a.customEmojiMetadata.customEmoji.emojiName).replace(/:/g, ''), a.customEmojiMetadata.customEmoji.temporaryImageUri]));
     return {
-      who: (name) => ({ me: name === this.meName || name === 'users/all', name: this.mentionName(name, m) }),
+      who: (name) => ({ me: name === this.meName || name === 'users/all', name: this.mentionName(name, m), attrs: this.mentionAttrs(name, m) }),
       emoji: (name) => { const u = extra.get(name) || this.emojiUrl(name); return /^https:/i.test(u || '') ? u : null; },
     };
+  }
+
+  // ---------- a person's card, when you point at their @name ----------
+
+  /** Makes an @name something you can point at and click. Not @all; apps and you have a card but no chat to open. */
+  mentionAttrs(id, m) {
+    if (!/^users\/\d+$/.test(id)) return {};
+    const app = (m.annotations || []).some((a) => a.userMention?.user?.name === id && a.userMention.user.type === 'BOT');
+    const attrs = { 'data-user': id, 'data-name': this.mentionName(id, m), 'data-app': app, title: '' }; // no title: the message's own would show over the card
+    if (app || id === this.meName) return attrs;
+    const open = () => { this.hidePerson(); this.messagePerson(id, attrs['data-name']); };
+    return {
+      ...attrs, class: 'mention person', role: 'link', tabindex: 0,
+      onclick: (e) => { e.stopPropagation(); if (!getSelection().toString()) open(); },
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); open(); } },
+    };
+  }
+
+  /** Opens the direct message with someone, starting one if there isn't any yet. */
+  async messagePerson(user, name) {
+    if (this.openingPerson) return;
+    this.openingPerson = true;
+    try { await this.startChat([{ user, name }]); } catch (e) { chatError(e); } finally { this.openingPerson = false; }
+  }
+
+  hoverPerson(e) {
+    const at = e.target.closest?.('.mention[data-user]');
+    const id = at?.dataset.user || null;
+    this.mouse = [e.clientX, e.clientY];
+    if (id === this.hovered) return; // same person, or still nobody
+    this.hidePerson();
+    if (!id) return;
+    this.hovered = id;
+    this.hoverTimer = setTimeout(() => this.showPerson(id, at.dataset.name, at.dataset.app !== undefined), 300);
+  }
+
+  hidePerson() {
+    clearTimeout(this.hoverTimer);
+    this.hovered = null;
+    this.personCard?.remove();
+    this.personCard = null;
+  }
+
+  async showPerson(id, name, app) {
+    const draw = (p) => {
+      this.personCard?.remove();
+      this.personCard = this.personCardFor(id, name, app, p);
+      hoverCard(...this.cardAt, this.personCard);
+    };
+    this.cardAt = this.mouse;
+    const known = this.profiles.get(id);
+    draw(known instanceof Promise ? null : known);
+    if (app || (known && !(known instanceof Promise))) return;
+    const p = await this.loadProfile(id);
+    if (p && this.hovered === id) draw(p);
+  }
+
+  /** Job title, phone and so on from the company directory. Asked for once, the first time you point at someone. */
+  loadProfile(id) {
+    if (!this.profiles.has(id)) {
+      this.profiles.set(id, api('GET', `${PEOPLE}/people:batchGet`, {
+        query: { resourceNames: [id.replace('users/', 'people/')], personFields: 'names,photos,emailAddresses,organizations,phoneNumbers,locations' },
+      }).then((r) => {
+        const person = r.responses?.[0]?.person || {};
+        const now = (list) => (list || []).find((x) => x.current) || list?.[0] || {};
+        const job = now(person.organizations);
+        const place = now(person.locations);
+        const p = {
+          ...this.fromPerson(person),
+          job: [job.title, job.department].filter(Boolean).join(' · '),
+          phone: person.phoneNumbers?.[0]?.value || '',
+          place: [place.buildingId || place.value, place.deskCode].filter(Boolean).join(', '),
+        };
+        this.profiles.set(id, p);
+        return p;
+      }).catch(() => { this.profiles.delete(id); return null; })); // tried again next time
+    }
+    return this.profiles.get(id);
+  }
+
+  personCardFor(id, name, app, p) {
+    const known = this.people.get(id);
+    const me = id === this.meName;
+    const email = p?.email || known?.email || (me ? this.ctx.state.profile.email : '');
+    const row = (ic, text) => (text ? h('div', { class: 'person-row' }, icon(ic), h('span', {}, text)) : null);
+    return h('div', { class: 'person-card', role: 'tooltip' },
+      h('div', { class: 'person-top' }, avatar(name, p?.photo || known?.photo || (me ? this.ctx.state.profile.picture : null), 48),
+        h('div', {}, h('strong', {}, name), app ? h('div', { class: 'muted small' }, 'App') : p?.job ? h('div', { class: 'muted small' }, p.job) : null)),
+      row('mail', email), row('phone', p?.phone), row('pin', p?.place),
+      app || me ? null : h('div', { class: 'muted small person-hint' }, 'Click to send a direct message'));
   }
 
   messageNode(m, { cont, inThread, replies }) {

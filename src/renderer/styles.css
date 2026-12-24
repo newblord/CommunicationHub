@@ -343,6 +343,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .msg-text.big-emoji { font-size: 30px; line-height: 1.25; }
 .mention { color: var(--accent-text); font-weight: 600; }
 .mention.me { background: color-mix(in srgb, #e8a33d 28%, transparent); color: inherit; border-radius: 4px; padding: 0 3px; }
+.mention.person { cursor: pointer; border-radius: 4px; }
+.mention.person:hover, .mention.person:focus-visible { text-decoration: underline; }
 .custom-emoji { width: 20px; height: 20px; object-fit: contain; vertical-align: -4px; }
 .edited { display: block; font-size: 11px; }
 .forwarded, .pinned-mark { display: flex; align-items: center; gap: 4px; }
@@ -414,6 +416,13 @@ button.chat-file:not(:disabled):hover { background: var(--hover); }
 .convo > .composer { margin-inline: max(20px, calc((100% - var(--chat-column)) / 2)); }
 
 /* menus, emoji and dialogs */
+.hover-card { position: fixed; z-index: 58; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px var(--shadow); }
+.person-card { width: max-content; min-width: 220px; max-width: min(340px, calc(100vw - 16px)); padding: 14px 16px; overflow-wrap: anywhere; }
+.person-top { display: flex; align-items: center; gap: 12px; }
+.person-top strong { font-size: 15px; }
+.person-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+.person-row svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.person-hint { margin-top: 10px; }
 .chat-popup { position: fixed; z-index: 60; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px var(--shadow); }
 .chat-menu { min-width: 200px; max-width: 320px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 6px; }
 .chat-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; border-radius: 8px; padding: 7px 10px; text-align: left; cursor: pointer; }

@@ -18,12 +18,18 @@
   ${If} $R9 == 0
     DetailPrint "$(appClosing)"
 
-    ; Ask it to quit, so it can finish saving. Versions from before --quit ignore this and are ended below.
+    ; Ask it to quit, so it can finish saving. Only from 1.1 on: 1.0 doesn't know --quit and would open its window.
     ReadRegStr $R6 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
     ${IfNot} ${FileExists} "$R6\${APP_EXECUTABLE_FILENAME}"
       StrCpy $R6 "$INSTDIR"
     ${EndIf}
-    ${If} ${FileExists} "$R6\${APP_EXECUTABLE_FILENAME}"
+    ClearErrors
+    GetDLLVersion "$R6\${APP_EXECUTABLE_FILENAME}" $R7 $R9 ; $R7 is major * 65536 + minor
+    ${If} ${Errors}
+      StrCpy $R7 0
+    ${EndIf}
+    StrCpy $R9 0 ; still running
+    ${If} $R7 >= 65537
       Exec '"$R6\${APP_EXECUTABLE_FILENAME}" --quit'
       ${For} $R7 1 10
         Sleep 500
