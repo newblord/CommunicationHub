@@ -1397,7 +1397,7 @@ class ChatView {
     const quoted = m.quotedMessageMetadata;
     const snap = quoted?.quotedMessageSnapshot;
     const forward = quoted?.quoteType === 'FORWARD';
-    const gifs = [...new Set([...(m.attachedGifs || []).map((g) => g.uri), ...gifLinks(m.text)])].filter((u) => /^https:/i.test(u || ''));
+    const gifs = [...new Set(m.attachedGifs?.length ? m.attachedGifs.map((g) => g.uri) : gifLinks(m.text))].filter((u) => /^https:/i.test(u || ''));
     const hasPicture = !!(gifs.length || m.attachment?.length || m.cardsV2?.length);
     const text = dropEmptyLinks(m.formattedText || m.text, hasPicture);
     const parts = [
@@ -2241,8 +2241,7 @@ class ChatComposer {
     this.changed();
   }
 
-  async pickGif(btn) {
-    if (!await hub.gifs.enabled()) { this.pick('gif'); return; }
+  pickGif(btn) {
     gifPicker(btn, (g) => { this.gif = g; this.drawExtras(); this.input.focus(); }, () => this.pick('gif'));
   }
 

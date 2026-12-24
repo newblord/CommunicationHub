@@ -112,7 +112,7 @@ function emojiPicker(anchor, pick, custom = []) {
 
 /** GIF search. pick gets { url, preview, title }; fromPc runs the file chooser. */
 function gifPicker(anchor, pick, fromPc) {
-  const search = h('input', { type: 'search', placeholder: 'Search KLIPY', 'aria-label': 'Search GIFs' });
+  const search = h('input', { type: 'search', placeholder: 'Search GIPHY', 'aria-label': 'Search GIFs' });
   const cols = [h('div'), h('div')];
   const note = h('p', { class: 'muted small' });
   const list = h('div', { class: 'gif-list' }, h('div', { class: 'gif-cols' }, ...cols), note);
@@ -136,15 +136,18 @@ function gifPicker(anchor, pick, fromPc) {
       const at = tall[0] <= tall[1] ? 0 : 1; // the shorter column
       tall[at] += g.height / g.width;
       cols[at].append(h('button', { class: 'gif-btn', title: g.title, 'aria-label': g.title, onclick: () => { closePopup(); pick(g); } },
-        h('img', { src: g.preview, alt: '', style: `aspect-ratio:${g.width}/${g.height}`, referrerpolicy: 'no-referrer' })));
+        h('img', { src: g.preview, alt: '', loading: 'lazy', style: `aspect-ratio:${g.width}/${g.height}`, referrerpolicy: 'no-referrer' })));
     }
     note.textContent = tall[0] ? '' : 'No GIFs found';
   };
   let timer;
-  search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => load(true), 350); });
+  let asked = ''; // each search counts toward an hourly limit, so wait for a pause in typing and don't repeat one
+  const go = () => { clearTimeout(timer); const q = search.value.trim(); if (q !== asked) { asked = q; load(true); } };
+  search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, 700); });
+  search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
   list.addEventListener('scroll', () => { if (list.scrollHeight - list.scrollTop - list.clientHeight < 200) load(); });
   popup(anchor, h('div', { class: 'emoji-picker' }, search, list,
-    h('div', { class: 'gif-foot' }, h('button', { class: 'link-btn small', onclick: () => { closePopup(); fromPc(); } }, 'Choose from this PC'), h('span', { class: 'muted small' }, 'Powered by KLIPY'))),
+    h('div', { class: 'gif-foot' }, h('button', { class: 'link-btn small', onclick: () => { closePopup(); fromPc(); } }, 'Choose from this PC'), h('span', { class: 'muted small' }, 'Powered By GIPHY'))),
   { onClose: () => { run++; clearTimeout(timer); } });
   search.focus();
   load(true);
@@ -213,8 +216,8 @@ const chatTag = (whole, _kind, attrs) => {
 /** Message text without the stray backslash in "Hi\!", and with mentions the way Google Chat writes them, <users/123>. */
 const cleanText = (s) => String(s || '').replace(/\\!/g, '!').replace(CHAT_TAG, chatTag);
 
-// A GIF from the GIF picker is sent as its address. The picture is shown in its place.
-const GIF_LINK = /<?https:\/\/static\d?\.klipy\.com\/[^\s<>|]+?\.gif(?:\?[^\s<>|]*)?(?:\|[^<>]*)?>?/gi;
+// A GIF from the GIF picker is sent as its address. The picture is shown in its place. So are pasted GIPHY and Tenor ones.
+const GIF_LINK = /<?https:\/\/(?:media\d*\.giphy|i\.giphy|media\d*\.tenor|c\.tenor)\.com\/[^\s<>|]+?\.gif(?:\?[^\s<>|]*)?(?:\|[^<>]*)?>?/gi;
 const gifLinks = (s) => [...new Set([...String(s || '').matchAll(GIF_LINK)].map((m) => m[0].replace(/^<|(\|.*)?>$/g, '')))].slice(0, 5);
 
 /** Message text without links that have no words, like "[](https://…/funny.gif)". Google adds one for each GIF, which

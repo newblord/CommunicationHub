@@ -356,7 +356,6 @@ function registerIpc() {
   // The page says which account it is showing, so a file can't go out as another one.
   handle('chat:upload', (args) => attempt(() => chat.upload(args || {})));
   handle('chat:preview', (args) => attempt(() => chat.preview(args || {})));
-  handle('gifs:enabled', () => gifs.enabled());
   handle('gifs:search', (args) => attempt(() => gifs.search(args || {})));
   handle('chat:save', (args) => attempt(() => chat.save(win, args || {})));
 

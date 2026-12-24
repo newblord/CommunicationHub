@@ -67,7 +67,7 @@ Optional `work-account.json` names the company and limits the work sign-in to it
 { "name": "Acme", "domain": "acme.com" }
 ```
 
-**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.2.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
+**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.3.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
 
 **Creating the work client** (sign in to <https://console.cloud.google.com/> with your *work* account; if it says you can't create projects, ask IT to do these steps or to give you the *Project Creator* role):
 
@@ -79,19 +79,21 @@ Optional `work-account.json` names the company and limits the work sign-in to it
 
 **Installers:**
 
-- `npm run dist` → `Communication Hub Setup 1.2.0.exe`: includes every client file present (yours: personal + work buttons).
-- `npm run dist:work` → `Communication Hub Work Setup 1.2.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
+- `npm run dist` → `Communication Hub Setup 1.3.0.exe`: includes every client file present (yours: personal + work buttons).
+- `npm run dist:work` → `Communication Hub Work Setup 1.3.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
 
 If the company's admin restricts third-party apps, they can allow Communication Hub under *Admin console → Security → API controls → Manage third-party app access* (search for the client ID).
 
-## GIF search (optional)
+## GIF search
 
-The GIF button in Chat picks a GIF file from the PC. To also search for GIFs, add a key from [KLIPY](https://klipy.com):
+The GIF button in Chat searches [GIPHY](https://giphy.com). It needs a GIPHY API key, one for everyone who uses the app:
 
-1. Create an account in KLIPY's Partner Panel, and a platform under *API Keys*. A test key allows 100 requests an hour; ask there for production access before sharing the app.
-2. Save the key as `gif-key.json` next to `package.json`: `{ "klipy": "YOUR_KEY" }`. It is left out of git and included in the installers.
+1. In the [GIPHY developer dashboard](https://developers.giphy.com/dashboard/), choose *Create an API Key*, then *API* (not SDK).
+2. Save it as `gif-key.json` next to `package.json`: `{ "giphy": "YOUR_KEY" }`. It is left out of git and included in the installers.
 
-What you search for goes to KLIPY, with no name or account. GIFs from the search are sent as links, because KLIPY doesn't allow copies; Communication Hub shows them as pictures.
+A new key allows 100 requests an hour, shared by everyone using that installer. Apply for a production key in the dashboard to raise it. Without a key, the GIF button can still send a GIF file from the PC.
+
+What you search for goes to GIPHY, without your name or account, and only GIFs rated G are shown. GIFs from the search are sent as links, because GIPHY doesn't allow copies; Communication Hub shows them as pictures.
 
 ## How it works
 
@@ -173,7 +175,7 @@ Settings are saved in `settings.json` in the app's data folder (`%APPDATA%\Commu
 npm run dist
 ```
 
-This writes `dist/Communication Hub Setup 1.2.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*. If Communication Hub is open, the installer closes it before it starts copying files, and so does the uninstaller (`build/installer.nsh`).
+This writes `dist/Communication Hub Setup 1.3.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*. If Communication Hub is open, the installer closes it before it starts copying files, and so does the uninstaller (`build/installer.nsh`).
 
 If the build fails with `!include: could not open file`, the project folder's path is too long for the installer compiler (Windows' 260-character limit). Build from a folder with a shorter path.
 

@@ -32,7 +32,6 @@ contextBridge.exposeInMainWorld('hub', {
     save: (args) => invoke('chat:save', args),
   },
   gifs: {
-    enabled: () => invoke('gifs:enabled'),
     search: (args) => invoke('gifs:search', args),
   },
   openExternal: (url) => invoke('shell:open', url),
