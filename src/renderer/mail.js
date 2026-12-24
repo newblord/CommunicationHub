@@ -85,7 +85,15 @@ function emailFrame(html, allowRemote, onLink) {
       wrap.style.zoom = '';
       const natural = root.scrollWidth; // includes content that overflows to the right
       const avail = root.clientWidth;
-      if (natural > avail + 2) wrap.style.zoom = String(Math.max(0.55, avail / natural));
+      if (natural > avail + 2) {
+        let zoom = avail / natural;
+        wrap.style.zoom = String(Math.max(0.55, zoom));
+        // The page margins don't shrink with the email, so a few pixels can still stick out: take them off too.
+        if (zoom > 0.55 && root.scrollWidth > avail) {
+          zoom *= avail / root.scrollWidth;
+          wrap.style.zoom = String(Math.max(0.55, Math.floor(zoom * 1000) / 1000));
+        }
+      }
       const scrollbar = root.scrollWidth > root.clientWidth ? 18 : 0; // wide emails scroll sideways
       const bottom = wrap.getBoundingClientRect().bottom + (doc.defaultView?.scrollY || 0);
       frame.style.height = `${Math.max(30, Math.ceil(bottom) + 8 + scrollbar)}px`;
@@ -93,7 +101,7 @@ function emailFrame(html, allowRemote, onLink) {
     };
     fit();
     doc.addEventListener('load', fit, true); // images finishing
-    try { new doc.defaultView.ResizeObserver(fit).observe(wrap); } catch { /* older engines: timers below */ }
+    try { new doc.defaultView.ResizeObserver(() => requestAnimationFrame(fit)).observe(wrap); } catch { /* older engines: timers below */ }
     setTimeout(fit, 250);
     setTimeout(fit, 1500);
     doc.addEventListener('click', (e) => {
@@ -105,6 +113,13 @@ function emailFrame(html, allowRemote, onLink) {
   });
   return frame;
 }
+
+// Panel widths in Mail, in pixels. The reader takes whatever is left, but never less than READER_MIN.
+const PANELS = {
+  folders: { min: 150, max: 360, normal: 210, label: 'Resize the folder list' },
+  list: { min: 260, max: 800, normal: 380, label: 'Resize the email list' },
+};
+const READER_MIN = 320;
 
 class MailView {
   constructor(root, ctx) {
@@ -130,7 +145,7 @@ class MailView {
     this.timer = setInterval(() => this.poll(), 15000);
   }
 
-  stop() { clearInterval(this.timer); }
+  stop() { clearInterval(this.timer); this.sizeWatch?.disconnect(); }
 
   get me() { return this.ctx.state.profile.email.toLowerCase(); }
 
@@ -149,6 +164,7 @@ class MailView {
       h('aside', { class: 'mail-folders' },
         h('button', { class: 'btn primary compose-btn', onclick: () => this.compose() }, icon('pen'), 'Compose'),
         this.folderList),
+      this.divider('folders'),
       h('section', { class: 'mail-list-pane' },
         h('div', { class: 'list-toolbar' },
           h('form', { class: 'search', onsubmit: (e) => { e.preventDefault(); this.search(this.searchInput.value.trim()); } },
@@ -156,9 +172,86 @@ class MailView {
           h('button', { class: 'icon-btn', title: 'Refresh', onclick: () => { this.loadList(); this.refreshCounts(); } }, icon('refresh'))),
         this.listTitle,
         this.listEl),
+      this.divider('list'),
       this.reader,
     );
     this.renderFolders();
+
+    this.widths = { folders: PANELS.folders.normal, list: PANELS.list.normal, ...appSettings.mailPanels };
+    this.sizeWatch = new ResizeObserver(() => requestAnimationFrame(() => this.applyWidths()));
+    this.sizeWatch.observe(this.root);
+    this.applyWidths();
+  }
+
+  /** The widths that fit the window right now. The chosen widths are kept, so they return when it grows. */
+  fittedWidths() {
+    const clamp = (k, v) => Math.min(PANELS[k].max, Math.max(PANELS[k].min, v));
+    let folders = clamp('folders', this.widths.folders);
+    let list = clamp('list', this.widths.list);
+    const total = this.root.clientWidth;
+    if (total) { // 0 while another view is showing
+      list = Math.max(PANELS.list.min, Math.min(list, total - READER_MIN - folders));
+      folders = Math.max(PANELS.folders.min, Math.min(folders, total - READER_MIN - list));
+    }
+    return { folders, list };
+  }
+
+  applyWidths() {
+    const w = this.fittedWidths();
+    for (const k of Object.keys(PANELS)) {
+      this.root.style.setProperty(`--mail-${k}`, `${w[k]}px`);
+      this.dividers[k].setAttribute('aria-valuenow', w[k]);
+    }
+  }
+
+  /** Sets one panel's width, stopping where the reader would get too narrow. The other panel stays put. */
+  resizePanel(key, width) {
+    const now = this.fittedWidths();
+    const other = key === 'folders' ? now.list : now.folders;
+    const room = this.root.clientWidth - READER_MIN - other;
+    this.widths = { ...now, [key]: Math.round(Math.max(PANELS[key].min, Math.min(width, PANELS[key].max, room))) };
+    this.applyWidths();
+  }
+
+  saveWidths() { updateSetting({ mailPanels: this.widths }); }
+
+  /** The line between two panels: drag it, use the arrow keys, or double-click for the normal width. */
+  divider(key) {
+    const p = PANELS[key];
+    const el = h('div', {
+      class: 'divider', role: 'separator', tabindex: '0', title: 'Drag to resize. Double-click to reset.',
+      'aria-orientation': 'vertical', 'aria-label': p.label, 'aria-valuemin': p.min, 'aria-valuemax': p.max,
+    });
+    let drag = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      drag = { x: e.clientX, width: this.fittedWidths()[key], moved: false };
+      el.setPointerCapture(e.pointerId);
+      this.root.classList.add('resizing');
+    });
+    const follow = (e) => {
+      if (!drag || (!drag.moved && e.clientX === drag.x)) return;
+      drag.moved = true;
+      this.resizePanel(key, drag.width + e.clientX - drag.x);
+    };
+    el.addEventListener('pointermove', follow);
+    el.addEventListener('pointerup', follow); // end exactly where the button was released
+    el.addEventListener('lostpointercapture', () => {
+      if (drag?.moved) this.saveWidths();
+      drag = null;
+      this.root.classList.remove('resizing');
+    });
+    el.addEventListener('dblclick', () => { this.resizePanel(key, p.normal); this.saveWidths(); });
+    el.addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.resizePanel(key, this.fittedWidths()[key] + step);
+      this.saveWidths();
+    });
+    (this.dividers ||= {})[key] = el;
+    return el;
   }
 
   showNoAccess() {

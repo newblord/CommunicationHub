@@ -88,7 +88,7 @@ If the company's admin restricts third-party apps, they can allow Communication 
 
 - **Sign-in** happens in your default browser through OAuth with PKCE, which returns to the app on a local `127.0.0.1` address. Communication Hub never sees your password. The refresh token is encrypted with Windows' data protection, via Electron `safeStorage`.
 - **Mail:**
-  - Folders and labels, search, threads, and reading messages.
+  - Folders and labels, search, threads, and reading messages. Drag the lines between the three panels to resize them (double-click a line to reset it); the sizes are remembered.
   - Archive, delete, restore from Trash, star, and mark as unread.
   - Reply, reply all, forward, and compose, with file attachments up to 25 MB.
   - Download attachments.

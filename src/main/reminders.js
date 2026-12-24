@@ -84,7 +84,7 @@ function ensureWindow() {
     show: false,
     title: 'Communication Hub – Reminders',
     icon: deps.icon,
-    backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#1e2128' : '#f1f4f8',
+    backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#202c3b' : '#f1f4f8',
     webPreferences: {
       preload: path.join(__dirname, '..', 'reminder-preload.js'),
       contextIsolation: true,

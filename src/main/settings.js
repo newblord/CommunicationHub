@@ -5,6 +5,7 @@
 //   notify:           { mail, chat, calendar, sound } on/off switches
 //   reminderPosition: where the event reminder pop-up opens on screen
 //   showImages:       load pictures from the web in emails without asking (never in Spam)
+//   mailPanels:       { folders, list } widths in pixels, set by dragging the dividers in Mail
 const { app, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +20,7 @@ const DEFAULTS = {
   notify: { mail: true, chat: true, calendar: true, sound: true },
   reminderPosition: 'bottom-right',
   showImages: true,
+  mailPanels: { folders: 210, list: 380 },
 };
 
 let current = structuredClone(DEFAULTS);
@@ -42,6 +44,10 @@ function merge(v) {
   if (ACCENTS.includes(String(v?.accent).toLowerCase())) current.accent = String(v.accent).toLowerCase();
   if (POSITIONS.includes(v?.reminderPosition)) current.reminderPosition = v.reminderPosition;
   if (typeof v?.showImages === 'boolean') current.showImages = v.showImages;
+  for (const k of ['folders', 'list']) {
+    const w = v?.mailPanels?.[k];
+    if (Number.isFinite(w) && w >= 100 && w <= 2000) current.mailPanels[k] = Math.round(w);
+  }
   if (v?.notify && typeof v.notify === 'object') {
     for (const k of NOTIFY_KEYS) if (typeof v.notify[k] === 'boolean') current.notify[k] = v.notify[k];
   }
@@ -57,7 +63,7 @@ function set(patch) {
   nativeTheme.themeSource = current.theme;
   // Write to a temporary file, then swap it in, so a crash mid-write can't leave a broken file.
   try {
-    const out = { theme: current.theme, accent: current.accent, reminderPosition: current.reminderPosition, showImages: current.showImages };
+    const out = { theme: current.theme, accent: current.accent, reminderPosition: current.reminderPosition, showImages: current.showImages, mailPanels: current.mailPanels };
     if (notifySaved) out.notify = current.notify;
     const tmp = `${file()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(out, null, 2));

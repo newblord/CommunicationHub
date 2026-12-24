@@ -123,7 +123,7 @@ function createWindow() {
     show: false,
     title: 'Communication Hub',
     icon: ICON,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#16181d' : '#d9e1ea',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#17212e' : '#d9e1ea',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload.js'),
@@ -206,7 +206,7 @@ function allSettings() {
 
 function applyAppearance() {
   const s = settings.get();
-  if (win) win.setBackgroundColor(s.dark ? '#16181d' : '#d9e1ea');
+  if (win) win.setBackgroundColor(s.dark ? '#17212e' : '#d9e1ea');
   reminders.setAccent(s.accent);
   reminders.setPosition(s.reminderPosition);
 }

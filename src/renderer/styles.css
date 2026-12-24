@@ -20,23 +20,24 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    color-scheme: dark;
-    --bg: #16181d;
-    --panel: #1e2128;
-    --line: #2e333d;
-    --hover: #2a2f39;
-    --text: #e6e8ee;
-    --muted: #9aa3b2;
+    color-scheme: dark; /* "Dark slate" */
+    scrollbar-color: #5b6f8a transparent;
+    --bg: #17212e;
+    --panel: #202c3b;
+    --line: #34445a;
+    --hover: #2a384a;
+    --text: #e3eaf3;
+    --muted: #9cadc2;
     --accent-soft: color-mix(in srgb, var(--accent) 24%, var(--panel));
     --accent-text: color-mix(in srgb, var(--accent) 60%, white);
     --tint: color-mix(in srgb, var(--accent) 6%, var(--panel));
     --danger: #f26b5f;
     --shadow: rgba(0, 0, 0, .45);
   }
-  .login { background: linear-gradient(160deg, #1b2030 0%, #16181d 60%) !important; }
+  .login { background: linear-gradient(160deg, #22324a 0%, #17212e 60%) !important; }
   .images-banner { background: #3a3220 !important; border-color: #5c4d25 !important; }
   .images-banner .ic { color: #e8c15a !important; }
-  .star-btn { color: #5d6573; }
+  .star-btn { color: #6b7d95; }
 }
 
 * { box-sizing: border-box; }
@@ -151,7 +152,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .search input { flex: 1; border: 0; background: none; outline: none; min-width: 0; color: var(--text); }
 
 /* ---------- mail ---------- */
-.mail-folders { width: 210px; flex: none; padding: 14px 10px; overflow-y: auto; border-right: 1px solid var(--line); }
+.mail-folders { width: var(--mail-folders, 210px); flex: none; padding: 14px 10px; overflow-y: auto; border-right: 1px solid var(--line); }
 .compose-btn { width: 100%; justify-content: center; padding: 11px; margin-bottom: 12px; border-radius: 14px; }
 .folder { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; padding: 7px 12px; border-radius: 18px; cursor: pointer; text-align: left; }
 .folder:hover { background: var(--hover); }
@@ -161,7 +162,13 @@ button, input, textarea { font: inherit; color: inherit; }
 .folder-count { font-size: 12px; font-weight: 600; }
 .folder-heading { margin: 16px 12px 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 
-.mail-list-pane { width: 380px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
+/* Draggable line between panels: a 9px grab area over the 1px border, taking no space itself. */
+.divider { flex: none; width: 9px; margin: 0 -5px 0 -4px; z-index: 3; cursor: col-resize; touch-action: none; outline: none; position: relative; }
+.divider::after { content: ''; position: absolute; inset: 0 3px; background: var(--accent); opacity: 0; transition: opacity .12s; }
+.divider:hover::after, .divider:focus-visible::after, .divider:active::after { opacity: 1; }
+.resizing { cursor: col-resize; user-select: none; }
+.resizing iframe { pointer-events: none; } /* emails must not swallow the drag */
+.mail-list-pane { width: var(--mail-list, 380px); flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
 .list-title { padding: 4px 16px 8px; font-weight: 600; color: var(--muted); font-size: 13px; }
 .thread-list { flex: 1; overflow-y: auto; }
 .thread { padding: 10px 14px 10px 16px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 3px solid transparent; }
@@ -203,7 +210,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .attachment:hover { background: var(--hover); }
 .attachment .ic { width: 16px; height: 16px; }
 .att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reply-bar { display: flex; gap: 10px; margin-top: 18px; }
+.reply-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 
 .compose { position: absolute; right: 24px; bottom: 0; width: 560px; height: min(620px, calc(100% - 30px)); background: var(--panel);
            border-radius: 12px 12px 0 0; box-shadow: 0 8px 40px rgba(20, 30, 60, .25); display: flex; flex-direction: column; z-index: 20; }
@@ -283,9 +290,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .theme-preview { height: 86px; display: flex; border-bottom: 1px solid var(--line); }
 .tp-half { flex: 1; display: flex; padding: 10px 0 0 10px; gap: 6px; overflow: hidden; }
 .tp-half.tp-light { background: #d9e1ea; }
-.tp-half.tp-dark { background: #16181d; }
+.tp-half.tp-dark { background: #17212e; }
 .tp-half.tp-light .tp-panel { background: #f1f4f8; }
-.tp-half.tp-dark .tp-panel { background: #1e2128; }
+.tp-half.tp-dark .tp-panel { background: #202c3b; }
 .tp-half.tp-light b { background: #c6d0dc; }
 .tp-half.tp-dark b { background: #343a46; }
 .tp-nav { width: 10px; display: flex; flex-direction: column; gap: 5px; }
