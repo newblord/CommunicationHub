@@ -148,6 +148,9 @@ function createWindow() {
     sendZoom(direction);
   });
 
+  // Windows forgets the count while the window is hidden in the tray, so put it back once the button is there again.
+  win.on('show', () => setTimeout(showTaskbarCount, 500));
+
   // Signed in: closing minimizes to the taskbar, so notifications keep coming. Signed out: closing quits.
   win.on('close', (e) => {
     if (!isQuitting && auth.state().signedIn) { e.preventDefault(); win.minimize(); }
@@ -271,6 +274,22 @@ function updateTray() {
   tray.setContextMenu(buildTrayMenu());
   const total = Object.values(badges).reduce((a, b) => a + (b || 0), 0);
   if (win) win.setTitle(total ? `Communication Hub (${total})` : 'Communication Hub');
+  setTaskbarCount(total + others);
+}
+
+// The unread count on the taskbar button. Windows takes a small picture for it, which the page draws.
+let taskbarCount = 0;
+let taskbarImage = null; // the picture for taskbarCount, once drawn
+
+function setTaskbarCount(n) {
+  if (n !== taskbarCount) { taskbarCount = n; taskbarImage = null; }
+  if (n && !taskbarImage) { if (win) win.webContents.send('draw-count', n); } else showTaskbarCount();
+}
+
+function showTaskbarCount() {
+  if (!win || win.isDestroyed()) return;
+  if (!taskbarCount) win.setOverlayIcon(null, '');
+  else if (taskbarImage) win.setOverlayIcon(taskbarImage, `${taskbarCount} unread`);
 }
 
 // ---------- IPC (only from our own window) ----------
@@ -344,6 +363,11 @@ function registerIpc() {
     badges = {};
     for (const [k, v] of Object.entries(b || {})) if (VIEW_NAMES[k]) badges[k] = Math.max(0, Number(v) || 0);
     updateTray();
+  });
+  ipcMain.on('count-drawn', (e, n, url) => {
+    if (!win || e.sender !== win.webContents || n !== taskbarCount || !/^data:image\/png;base64,/.test(String(url))) return;
+    taskbarImage = nativeImage.createFromDataURL(url);
+    showTaskbarCount();
   });
   ipcMain.on('focus', (e) => { if (win && e.sender === win.webContents) showWindow(); });
 }

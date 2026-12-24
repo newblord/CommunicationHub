@@ -36,6 +36,23 @@ const ctx = {
   isActive: (id) => App.active === id && document.hasFocus(),
 };
 
+/** A red circle with the unread count, for the app's taskbar button. Returns a PNG address. */
+function drawCount(n) {
+  const label = n > 99 ? '99+' : String(n);
+  const c = h('canvas', { width: 64, height: 64 });
+  const g = c.getContext('2d');
+  g.fillStyle = '#d93025';
+  g.beginPath();
+  g.arc(32, 32, 32, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.font = `700 ${[48, 42, 31][label.length - 1]}px "Segoe UI", sans-serif`;
+  g.textAlign = 'center';
+  const m = g.measureText(label);
+  g.fillText(label, 32, 32 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); // centered by its real height
+  return c.toDataURL('image/png');
+}
+
 // ---------- zoom (Mail and Chat, each with its own) ----------
 
 const ZOOM_STEPS = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
@@ -292,6 +309,7 @@ async function init() {
   hub.onAuthChanged(({ state, message }) => applyState(state, message));
   hub.onNavigate((id) => show(id));
   hub.onZoom(zoomShown);
+  hub.onDrawCount((n) => hub.countDrawn(n, drawCount(n)));
   hub.onOpenThread((threadId) => { show('mail'); App.views.mail?.openThread(threadId); });
   hub.onOtherUnread((map) => {
     App.otherUnread = map || {};

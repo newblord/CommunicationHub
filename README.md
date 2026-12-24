@@ -118,7 +118,7 @@ If the company's admin restricts third-party apps, they can allow Communication 
   - **Event reminders** show in their own pop-up window on top of other windows (bottom right by default; see *Settings*), and stay until you act on them: *Join* (events with a Meet link), *Open*, *Snooze* (5 min to 1 hour) or *Dismiss*. Several reminders stack in one window with *Dismiss all*. They work for every timed event, not just meetings. Times come from each event's own popup reminder, else the calendar's default, else 10 minutes before. All-day events, declined events and hidden calendars don't remind.
   - Turn each kind and the sound on or off in **Settings**. *Send a test notification* checks Windows notifications; *Preview event reminders* shows the pop-up with a sample meeting (with *Join*) and a sample personal event. If Windows notifications don't pop up, check *Windows Settings → System → Notifications* and *Do not disturb*.
   - When running from source (`npm start`), the app adds a *Communication Hub (dev)* Start menu shortcut, because Windows only shows notifications for apps that have one.
-- Unread counts show on the sidebar and the tray icon.
+- Unread counts show on the sidebar and the taskbar icon (99+ at most), and the tray icon gets a dot. The taskbar count covers Mail, Chat and your other signed-in accounts. Windows can turn it off: *Settings → Personalization → Taskbar → Taskbar behaviors → Show badges on taskbar apps*.
 
 ## Several accounts
 
