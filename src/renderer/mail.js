@@ -85,12 +85,14 @@ function emailFrame(html, allowRemote, onLink) {
       wrap.style.zoom = '';
       const natural = root.scrollWidth; // includes content that overflows to the right
       const avail = root.clientWidth;
-      if (natural > avail + 2) {
-        let zoom = avail / natural;
+      // Zooming in on Mail leaves less room. Don't shrink the email to make up for it, or it would never get bigger.
+      const room = avail * Math.max(1, frame.currentCSSZoom || 1);
+      if (natural > room + 2) {
+        let zoom = room / natural;
         wrap.style.zoom = String(Math.max(0.55, zoom));
         // The page margins don't shrink with the email, so a few pixels can still stick out: take them off too.
-        if (zoom > 0.55 && root.scrollWidth > avail) {
-          zoom *= avail / root.scrollWidth;
+        if (zoom > 0.55 && root.scrollWidth > room) {
+          zoom *= room / root.scrollWidth;
           wrap.style.zoom = String(Math.max(0.55, Math.floor(zoom * 1000) / 1000));
         }
       }
@@ -183,9 +185,12 @@ class MailView {
     this.applyWidths();
   }
 
-  /** The widths that fit the window right now. The chosen widths are kept, so they return when it grows. */
+  get zoom() { return this.root.currentCSSZoom || 1; }
+
+  /** The widths that fit the window right now. The chosen widths are kept, so they return when it grows. They are
+      widths on screen: zooming makes what's in a panel bigger, not the panel, which leaves room for the email. */
   fittedWidths() {
-    const clamp = (k, v) => Math.min(PANELS[k].max, Math.max(PANELS[k].min, v));
+    const clamp = (k, v) => Math.min(PANELS[k].max, Math.max(PANELS[k].min, Math.round(v / this.zoom)));
     let folders = clamp('folders', this.widths.folders);
     let list = clamp('list', this.widths.list);
     const total = this.root.clientWidth;
@@ -209,7 +214,8 @@ class MailView {
     const now = this.fittedWidths();
     const other = key === 'folders' ? now.list : now.folders;
     const room = this.root.clientWidth - READER_MIN - other;
-    this.widths = { ...now, [key]: Math.round(Math.max(PANELS[key].min, Math.min(width, PANELS[key].max, room))) };
+    const next = { ...now, [key]: Math.max(PANELS[key].min, Math.min(width, PANELS[key].max, room)) };
+    this.widths = { folders: Math.round(next.folders * this.zoom), list: Math.round(next.list * this.zoom) };
     this.applyWidths();
   }
 

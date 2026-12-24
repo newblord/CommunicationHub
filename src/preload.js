@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('hub', {
   onReminderOpen: (cb) => ipcRenderer.on('reminder-open', (_e, key) => cb(key)),
   onNotificationClick: (cb) => ipcRenderer.on('notification-click', (_e, id) => cb(id)),
   onAuthChanged: (cb) => ipcRenderer.on('auth-changed', (_e, data) => cb(data)),
+  onZoom: (cb) => ipcRenderer.on('zoom', (_e, direction) => cb(direction)),
   onNavigate: (cb) => ipcRenderer.on('navigate', (_e, id) => cb(id)),
   otherUnread: () => invoke('accounts:unread'),
   onOtherUnread: (cb) => ipcRenderer.on('accounts-unread', (_e, map) => cb(map)),

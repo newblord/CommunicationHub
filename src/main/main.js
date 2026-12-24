@@ -84,7 +84,6 @@ let win = null;
 let tray = null;
 let trayImages = null;
 let isQuitting = false;
-let trayHintShown = false;
 let badges = {};
 let otherUnread = {};
 let lastBackgroundNote = null; // BG_TEST only // unread inbox conversations in the signed-in accounts that aren't on screen
@@ -97,7 +96,7 @@ function fitWindowToState(signedIn) {
     win.setResizable(true);
     win.setMaximizable(true);
     win.setMinimumSize(960, 600);
-    if (win.getSize()[0] < APP_SIZE.width - 100) {
+    if (win.getNormalBounds().width < APP_SIZE.width - 100) {
       win.setSize(APP_SIZE.width, APP_SIZE.height);
       win.center();
     }
@@ -130,7 +129,7 @@ function createWindow() {
       preload: path.join(__dirname, '..', 'preload.js'),
       contextIsolation: true,
       sandbox: true,
-      backgroundThrottling: false, // keep polling for new mail/chat while hidden in the tray
+      backgroundThrottling: false, // keep polling for new mail/chat while minimized or hidden
     },
   });
   win.setMenuBarVisibility(false);
@@ -141,12 +140,17 @@ function createWindow() {
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
 
-  // Signed in: minimize/close go to the tray. Signed out: closing the login window quits.
-  win.on('minimize', (e) => {
-    if (auth.state().signedIn) { e.preventDefault(); hideToTray(); }
+  // Ctrl + mouse wheel. Touchpads send many of these at once, so take one step at a time.
+  let lastWheel = 0;
+  win.webContents.on('zoom-changed', (_e, direction) => {
+    if (Date.now() - lastWheel < 80) return;
+    lastWheel = Date.now();
+    sendZoom(direction);
   });
+
+  // Signed in: closing minimizes to the taskbar, so notifications keep coming. Signed out: closing quits.
   win.on('close', (e) => {
-    if (!isQuitting && auth.state().signedIn) { e.preventDefault(); hideToTray(); }
+    if (!isQuitting && auth.state().signedIn) { e.preventDefault(); win.minimize(); }
   });
 }
 
@@ -158,17 +162,9 @@ function showWindow(viewId) {
   if (viewId) win.webContents.send('navigate', viewId);
 }
 
-function hideToTray() {
-  if (!auth.state().signedIn) { quitApp(); return; }
-  win.hide();
-  if (!trayHintShown && tray && process.platform === 'win32') {
-    trayHintShown = true;
-    tray.displayBalloon({
-      iconType: 'info',
-      title: 'Communication Hub is still running',
-      content: "You'll still get notifications. Click the tray icon to reopen, or right-click it to quit.",
-    });
-  }
+/** Zooms the view on screen, if it is one that zooms (Mail and Chat). direction: 'in', 'out' or 'reset'. */
+function sendZoom(direction) {
+  if (win) win.webContents.send('zoom', direction);
 }
 
 function quitApp() {
@@ -261,8 +257,7 @@ function createTray() {
   trayImages = { normal: img(ICON), unread: img(ICON_UNREAD) };
   tray = new Tray(trayImages.normal);
   tray.setToolTip('Communication Hub');
-  tray.on('click', () => (win.isVisible() && win.isFocused() ? hideToTray() : showWindow()));
-  tray.on('balloon-click', () => showWindow());
+  tray.on('click', () => (win.isVisible() && win.isFocused() ? win.close() : showWindow()));
   updateTray();
 }
 
@@ -354,11 +349,13 @@ function registerIpc() {
 }
 
 function buildMenu() {
+  // Each zoom command also answers to the number pad, and zooming in to Ctrl+= (plus without Shift).
+  const zoom = (label, direction, ...keys) => keys.map((k, i) => ({ label, accelerator: `CmdOrCtrl+${k}`, visible: !i, click: () => sendZoom(direction) }));
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {
       label: 'File',
       submenu: [
-        { label: 'Hide to tray', accelerator: 'CmdOrCtrl+W', click: hideToTray },
+        { label: 'Close', accelerator: 'CmdOrCtrl+W', click: () => win.close() },
         { label: 'Quit', accelerator: 'CmdOrCtrl+Q', click: quitApp },
       ],
     },
@@ -366,7 +363,7 @@ function buildMenu() {
     {
       label: 'View',
       submenu: [
-        { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' },
+        ...zoom('Actual size', 'reset', '0', 'num0'), ...zoom('Zoom in', 'in', 'Plus', '=', 'numadd'), ...zoom('Zoom out', 'out', '-', 'numsub'), { type: 'separator' },
         { role: 'togglefullscreen' }, { role: 'toggleDevTools' },
       ],
     },

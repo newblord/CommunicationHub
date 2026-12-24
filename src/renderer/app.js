@@ -36,6 +36,40 @@ const ctx = {
   isActive: (id) => App.active === id && document.hasFocus(),
 };
 
+// ---------- zoom (Mail and Chat, each with its own) ----------
+
+const ZOOM_STEPS = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
+const VIEW_SCALE = { mail: 1, chat: 0.85 }; // the size of each view at 100%
+const zoomOf = (id) => appSettings.zoom?.[id] || 100;
+
+function applyZoom() {
+  // A conversation showing its newest message keeps showing it.
+  const atEnd = [...document.querySelectorAll('.view-chat .messages')].filter((el) => el.scrollHeight - el.clientHeight - el.scrollTop < 60);
+  for (const [id, scale] of Object.entries(VIEW_SCALE)) if (App.sections[id]) App.sections[id].style.zoom = (zoomOf(id) / 100) * scale;
+  for (const el of atEnd) el.scrollTop = el.scrollHeight;
+}
+
+/** direction: 'in', 'out' or 'reset'. Returns once it is saved. */
+async function changeZoom(id, direction) {
+  const now = zoomOf(id);
+  const next = direction === 'reset' ? 100
+    : direction === 'in' ? ZOOM_STEPS.find((z) => z > now) : ZOOM_STEPS.findLast((z) => z < now);
+  if (!next) return; // already at the end
+  appSettings = { ...appSettings, zoom: { ...appSettings.zoom, [id]: next } }; // so quick repeats add up
+  applyZoom();
+  await hub.settings.set({ zoom: { [id]: next } }); // not updateSetting: an older reply could undo a newer step
+}
+
+/** Ctrl with + - 0 or the mouse wheel: zooms the view on screen and shows the new size. */
+function zoomShown(direction) {
+  const id = App.active;
+  if (!VIEW_SCALE[id]) return;
+  changeZoom(id, direction);
+  $('#toasts .zoom-toast')?.remove();
+  toast(`${id === 'mail' ? 'Mail' : 'Chat'} zoom: ${zoomOf(id)}%`, zoomOf(id) === 100 ? {} : { action: { label: 'Reset', run: () => changeZoom(id, 'reset') } });
+  $('#toasts').lastElementChild.classList.add('zoom-toast');
+}
+
 // ---------- login ----------
 
 function setLoginMode(mode) {
@@ -104,6 +138,7 @@ function buildShell(state) {
   $('#views').append(section);
   App.sections.settings = section;
   App.views.settings = new SettingsView(section, ctx);
+  applyZoom();
   renderAccountButton(state);
   show(defs[0].id);
 }
@@ -181,8 +216,10 @@ async function addAccount(kind = 'personal') {
   }
 }
 
-/** "Add account" entries: one, or one per kind when this copy has both a personal and a work client. */
+/** "Add account" entries: one, or one per kind when this copy has both a personal and a work client.
+    None while an organization (Workspace) account is on screen. */
 function addAccountItems(state, make) {
+  if (state.accountType === 'workspace') return [];
   const clients = state.clients?.length ? state.clients : ['personal'];
   if (clients.length < 2) return [make('Add another account', () => addAccount(clients[0]))];
   const work = state.work?.name ? `${state.work.name} account` : 'work account';
@@ -254,6 +291,7 @@ async function init() {
   await NotifyPrefs.load();
   hub.onAuthChanged(({ state, message }) => applyState(state, message));
   hub.onNavigate((id) => show(id));
+  hub.onZoom(zoomShown);
   hub.onOpenThread((threadId) => { show('mail'); App.views.mail?.openThread(threadId); });
   hub.onOtherUnread((map) => {
     App.otherUnread = map || {};

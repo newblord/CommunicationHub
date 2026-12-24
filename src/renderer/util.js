@@ -276,7 +276,7 @@ function panelDivider(p, { root, width, resize, save, left = false }) {
   const follow = (e) => {
     if (!drag || (!drag.moved && e.clientX === drag.x)) return;
     drag.moved = true;
-    resize(drag.width + dir * (e.clientX - drag.x));
+    resize(drag.width + dir * (e.clientX - drag.x) / (root.currentCSSZoom || 1)); // the mouse moves in unzoomed pixels
   };
   el.addEventListener('pointermove', follow);
   el.addEventListener('pointerup', follow); // end exactly where the button was released

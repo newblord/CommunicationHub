@@ -7,6 +7,7 @@
 //   showImages:       load pictures from the web in emails without asking (never in Spam)
 //   mailPanels:       { folders, list } widths in pixels, set by dragging the dividers in Mail
 //   chatPanels:       { spaces, side } the same, for the conversation list and side panel in Chat
+//   zoom:             { mail, chat } zoom of each view, in percent
 const { app, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -23,6 +24,7 @@ const DEFAULTS = {
   showImages: true,
   mailPanels: { folders: 210, list: 380 },
   chatPanels: { spaces: 290, side: 360 },
+  zoom: { mail: 100, chat: 100 },
 };
 
 let current = structuredClone(DEFAULTS);
@@ -52,6 +54,10 @@ function merge(v) {
       if (Number.isFinite(w) && w >= 100 && w <= 2000) current[view][k] = Math.round(w);
     }
   }
+  for (const k of Object.keys(DEFAULTS.zoom)) {
+    const z = v?.zoom?.[k];
+    if (Number.isFinite(z) && z >= 50 && z <= 200) current.zoom[k] = Math.round(z);
+  }
   if (v?.notify && typeof v.notify === 'object') {
     for (const k of NOTIFY_KEYS) if (typeof v.notify[k] === 'boolean') current.notify[k] = v.notify[k];
   }
@@ -67,7 +73,7 @@ function set(patch) {
   nativeTheme.themeSource = current.theme;
   // Write to a temporary file, then swap it in, so a crash mid-write can't leave a broken file.
   try {
-    const out = { theme: current.theme, accent: current.accent, reminderPosition: current.reminderPosition, showImages: current.showImages, mailPanels: current.mailPanels, chatPanels: current.chatPanels };
+    const out = { theme: current.theme, accent: current.accent, reminderPosition: current.reminderPosition, showImages: current.showImages, mailPanels: current.mailPanels, chatPanels: current.chatPanels, zoom: current.zoom };
     if (notifySaved) out.notify = current.notify;
     const tmp = `${file()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(out, null, 2));

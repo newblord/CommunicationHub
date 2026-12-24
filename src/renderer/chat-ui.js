@@ -145,28 +145,46 @@ const CHAT_INLINE = new RegExp([
   '(https?:\\/\\/[^\\s<>"]+[^\\s<>"\'.,;:!?)\\]])', // 9 plain link
 ].join('|'), 'g');
 
+// Google puts a backslash before a character that isn't formatting: "Hi\!" is just "Hi!". Those characters are
+// set aside as private-use ones while the markup is read, then put back.
+const ESCAPED = /\\([!-/:-@[-`{-~])/g;
+const SET_ASIDE = /[\uE021-\uE07E]/g;
+const setAside = (s) => s.replace(ESCAPED, (_x, c) => String.fromCharCode(0xE000 + c.charCodeAt(0)));
+const putBack = (s, before = '') => s.replace(SET_ASIDE, (c) => before + String.fromCharCode(c.charCodeAt(0) - 0xE000));
+const slashes = (s) => String(s || '').split('\\').length;
+
+/** Message text without the stray backslash in "Hi\!". */
+const cleanText = (s) => String(s || '').replace(/\\!/g, '!');
+
+/** Message text without links that have no words, like "[](https://…/funny.gif)". Google adds one for each GIF, which
+    is shown as a picture anyway. shown: false if there is no picture, to leave the bare address instead. */
+const dropEmptyLinks = (s, shown = true) => String(s || '')
+  .replace(/\\?\[\\?\]\\?\((https?:[^\s()]+?)\\?\)/g, shown ? '' : '$1').replace(/^\s*\n|\s+$/g, '');
+
 /** Turns Google Chat's text markup into elements. Everything goes in as text, never as HTML.
-    who(userName) → { name, me }; emoji(name) → picture address or null. */
-function chatText(text, { who, emoji }) {
+    who(userName) → { name, me }; emoji(name) → picture address or null. plain: the message without markup, if
+    known. When it has just as many backslashes, they were typed (as in \\server\files) and are kept. */
+function chatText(text, { who, emoji, plain: typed }) {
+  const prepare = typed && slashes(typed) >= slashes(text) ? cleanText : (s) => setAside(cleanText(s));
   const inline = (s) => {
     const out = [];
     let last = 0;
     for (const m of s.matchAll(CHAT_INLINE)) {
       let node = null;
-      if (m[1]) node = h('code', {}, m[1]);
-      else if (m[2]) node = h('a', { href: m[2], 'data-ext': '', title: m[2] }, m[3] || m[2].replace(/^mailto:/, ''));
+      if (m[1]) node = h('code', {}, putBack(m[1], '\\'));
+      else if (m[2]) node = h('a', { href: putBack(m[2]), 'data-ext': '', title: putBack(m[2]) }, putBack(m[3] || m[2].replace(/^mailto:/, '')));
       else if (m[4]) { const u = who(m[4]); node = h('span', { class: `mention${u.me ? ' me' : ''}` }, `@${u.name}`); }
       else if (m[5]) node = h('strong', {}, ...inline(m[5]));
       else if (m[6]) node = h('em', {}, ...inline(m[6]));
       else if (m[7]) node = h('s', {}, ...inline(m[7]));
       else if (m[8]) { const src = emoji(m[8]); if (src) node = h('img', { class: 'custom-emoji', src, alt: `:${m[8]}:`, title: `:${m[8]}:` }); }
-      else if (m[9]) node = h('a', { href: m[9], 'data-ext': '' }, m[9]);
+      else if (m[9]) node = h('a', { href: putBack(m[9]), 'data-ext': '' }, putBack(m[9]));
       if (!node) continue;
-      if (m.index > last) out.push(s.slice(last, m.index));
+      if (m.index > last) out.push(putBack(s.slice(last, m.index)));
       out.push(node);
       last = m.index + m[0].length;
     }
-    if (last < s.length) out.push(s.slice(last));
+    if (last < s.length) out.push(putBack(s.slice(last)));
     return out;
   };
 
@@ -177,7 +195,7 @@ function chatText(text, { who, emoji }) {
     let block = null; // the list or quote being filled
     let plain = [];
     const flush = () => { if (plain.length) box.append(h('div', {}, ...inline(plain.join('\n')))); plain = []; };
-    for (const line of part.replace(/^\n|\n$/g, '').split('\n')) {
+    for (const line of prepare(part.replace(/^\n|\n$/g, '')).split('\n')) {
       const m = line.match(/^(\s*)([*-]|\d+\.)\s+(.*)$/) || line.match(/^()(>)\s?(.*)$/);
       const kind = !m ? null : m[2] === '>' ? 'blockquote' : /\d/.test(m[2]) ? 'ol' : 'ul';
       if (!kind) { block = null; plain.push(line); continue; }

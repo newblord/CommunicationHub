@@ -124,7 +124,7 @@ If the company's admin restricts third-party apps, they can allow Communication 
 
 You can sign in to more than one Google account, like in Gmail:
 
-- Click your picture at the bottom left and choose **Add another account**. Your browser opens so you can pick or sign in to the account; it becomes the account on screen.
+- Click your picture at the bottom left and choose **Add another account**. Your browser opens so you can pick or sign in to the account; it becomes the account on screen. This isn't offered while an organization (Google Workspace) account is on screen.
 - Click your picture to switch: the other accounts are listed with their unread counts. Mail, Calendar and Meet show the account you pick. You can also switch from the tray icon's menu.
 - Every account gets new-mail notifications, even when it isn't on screen; clicking one switches to that account and opens the message. A red dot on your picture means another account has unread mail.
 - Event reminders come from the account on screen.
@@ -135,25 +135,26 @@ You can sign in to more than one Google account, like in Gmail:
 
 Click your picture at the bottom left and choose **Settings** (or press `Ctrl+,`). Settings has these sections:
 
-- **Appearance:** the theme (*Follow Windows*, the default, *Light* or *Dark*) and an accent color. They apply to the whole app, including the reminder pop-up. Emails are still shown on white in dark mode, because most are designed for it.
+- **Appearance:** the theme (*Follow Windows*, the default, *Light* or *Dark*), an accent color, and the zoom of Mail and Chat. The theme and color apply to the whole app, including the reminder pop-up. Emails are still shown on white in dark mode, because most are designed for it.
 - **Notifications:** New mail, Chat messages (work accounts), Event reminders, Play sound, a test notification and a reminder preview. Under Event reminders, *Pop-up position* picks where the reminder pop-up opens: bottom right (the default), bottom left, center, top right or top left of the screen you're using.
 - **Mail:** *Always show images* (on by default) loads pictures in emails without asking. Senders can tell when an email is opened this way. Emails in Spam always ask first. When it's off, each email has *Show images* and *Always show images* buttons.
 - **General:** *Start with Windows* (installed app only).
-- **Accounts:** every signed-in account, with *Switch* and *Sign out* for each, *Add another account*, and *Sign out of all accounts*.
+- **Accounts:** every signed-in account, with *Switch* and *Sign out* for each, *Add another account* (personal accounts only), and *Sign out of all accounts*.
 - **About:** the version.
 
 Settings are saved in `settings.json` in the app's data folder (`%APPDATA%\Communication Hub`, or `%APPDATA%\Comms Hub` on PCs that had the app under its old name). The installer never deletes that folder, so settings are kept when the app restarts, is reinstalled or is upgraded.
 
 ## Tray
 
-- Once you're signed in, minimizing or closing the window hides it to the system tray, and notifications keep coming. On the login screen, closing the window quits.
-- Click the tray icon to show or hide the window. Right-click it for:
+- Once you're signed in, minimizing or closing the window minimizes it to the taskbar, and notifications keep coming. To exit, use *Quit* in the tray icon's menu or `Ctrl+Q`. On the login screen, closing the window quits.
+- Click the tray icon to show or minimize the window. Right-click it for:
   - *Switch account* (when more than one account is signed in), with unread counts
   - Mail / Chat / Calendar / Meet, with unread counts
   - *Start with Windows*
   - *Sign out* of the account on screen
   - *Quit*
-- `Ctrl+1` to `Ctrl+4` switch between views, in sidebar order. `Ctrl+,` opens Settings. `Ctrl+W` hides the window to the tray and `Ctrl+Q` quits.
+- `Ctrl+1` to `Ctrl+4` switch between views, in sidebar order. `Ctrl+,` opens Settings. `Ctrl+W` minimizes the window and `Ctrl+Q` quits.
+- In Mail and Chat, `Ctrl` with `+`, `-` or the mouse wheel zooms, and `Ctrl+0` goes back to 100%. Each keeps its own zoom, also set in Settings → Appearance.
 
 ## Windows installer
 

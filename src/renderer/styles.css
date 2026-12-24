@@ -465,6 +465,8 @@ button.chat-file:not(:disabled):hover { background: var(--hover); }
 .set-row { display: flex; align-items: center; gap: 20px; padding: 12px 0; border-top: 1px solid var(--line); }
 .set-card h2 + .set-row, .set-desc + .set-row { border-top: 0; }
 .set-row-text { flex: 1; min-width: 0; }
+.zoom-ctl { display: flex; align-items: center; gap: 8px; }
+.zoom-now { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
 .set-actions { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
 .set-account { display: flex; align-items: center; gap: 16px; padding-top: 8px; }
 .set-note { margin: 12px 0 0; }

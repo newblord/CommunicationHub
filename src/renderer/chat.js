@@ -398,8 +398,9 @@ class ChatView {
   snippet(m) {
     if (!m) return '';
     if (m.deleteTime) return 'Message deleted';
-    const text = (m.text || m.quotedMessageMetadata?.quotedMessageSnapshot?.text || '').replace(/\s+/g, ' ').trim();
-    return text || (m.attachment?.length ? `Sent ${m.attachment[0].contentName || 'an attachment'}` : m.attachedGifs?.length ? 'Sent a GIF' : m.fallbackText || 'Sent a card');
+    const raw = m.text || m.quotedMessageMetadata?.quotedMessageSnapshot?.text;
+    const text = cleanText(dropEmptyLinks(raw)).replace(/\s+/g, ' ').trim();
+    return text || (m.attachment?.length ? `Sent ${m.attachment[0].contentName || 'an attachment'}` : m.attachedGifs?.length || raw?.trim() ? 'Sent a GIF' : m.fallbackText || 'Sent a card');
   }
 
   async markRead(s) {
@@ -1102,13 +1103,14 @@ class ChatView {
     const quoted = m.quotedMessageMetadata;
     const snap = quoted?.quotedMessageSnapshot;
     const forward = quoted?.quoteType === 'FORWARD';
-    const text = m.formattedText || m.text;
+    const hasPicture = !!(m.attachedGifs?.length || m.attachment?.length || m.cardsV2?.length);
+    const text = dropEmptyLinks(m.formattedText || m.text, hasPicture);
     const parts = [
       forward ? h('div', { class: 'forwarded small muted' }, icon('forward'), `Forwarded${quoted.forwardedMetadata?.spaceDisplayName ? ` from ${quoted.forwardedMetadata.spaceDisplayName}` : ''}`) : null,
       quoted ? h('button', { class: 'quote', title: 'Go to the original message', onclick: () => this.goToQuoted(quoted.name) },
         h('strong', {}, /^users\//.test(snap?.sender || '') ? this.personName({ name: snap.sender }) : snap?.sender || 'Message'),
-        h('span', {}, snap?.text || (snap?.attachments?.length ? 'Attachment' : ''))) : null,
-      text ? chatText(text, this.textOptions(m)) : null,
+        h('span', {}, cleanText(dropEmptyLinks(snap?.text)) || (snap?.attachments?.length ? 'Attachment' : snap?.text ? 'GIF' : ''))) : null,
+      text ? chatText(text, { ...this.textOptions(m), plain: dropEmptyLinks(m.text, hasPicture) }) : null,
       ...(m.attachment || []).concat(forward ? snap?.attachments || [] : []).map((a) => this.attachmentNode(a)),
       ...(m.localFiles || []).map((f) => h('div', { class: 'chat-file' }, icon('clip'), f)),
       ...(m.attachedGifs || []).map((g) => (/^https:/i.test(g.uri || '') ? h('img', { class: 'chat-pic', src: g.uri, alt: 'GIF', referrerpolicy: 'no-referrer' }) : null)),
@@ -1278,7 +1280,7 @@ class ChatView {
       '-',
       { label: 'Mark as unread', icon: 'unread', run: () => this.markUnread(this.open, m) },
       this.full ? { label: pin ? 'Unpin' : 'Pin', icon: 'tack', run: () => this.togglePin(m, pin) } : null,
-      m.text ? { label: 'Copy text', icon: 'copy', run: () => { navigator.clipboard.writeText(m.text); toast('Text copied'); } } : null,
+      m.text ? { label: 'Copy text', icon: 'copy', run: () => { navigator.clipboard.writeText(cleanText(dropEmptyLinks(m.text, false))); toast('Text copied'); } } : null,
       { label: 'Copy link to this message', icon: 'link', run: () => { navigator.clipboard.writeText(this.messageLink(m)); toast('Link copied'); } },
       mine ? '-' : null,
       mine ? { label: 'Edit', icon: 'pen', run: () => this.edit(m) } : null,
@@ -1341,7 +1343,7 @@ class ChatView {
   /** A sent message as it was typed: <users/123> becomes @Name again. */
   toEditable(m) {
     const mentions = new Map();
-    const text = String(m.formattedText || m.text || '').replace(/<(users\/[^<>\s]+)>/g, (_x, id) => {
+    const text = cleanText(m.formattedText || m.text).replace(/<(users\/[^<>\s]+)>/g, (_x, id) => {
       const name = id === this.meName ? this.ctx.state.profile.name : this.personName({ name: id });
       mentions.set(name, id);
       return `@${name}`;

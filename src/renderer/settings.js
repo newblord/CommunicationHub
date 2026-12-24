@@ -106,7 +106,22 @@ class SettingsView {
       tiles,
       h('div', { class: 'set-label set-sub' }, 'Accent color'),
       swatches,
+      h('div', { class: 'set-label set-sub' }, 'Zoom'),
+      this.zoomRow('mail', 'Mail'),
+      this.ctx.state.accountType === 'workspace' ? this.zoomRow('chat', 'Chat') : null,
+      h('p', { class: 'muted small set-note' }, 'In Mail or Chat, you can also press Ctrl and + or -, or hold Ctrl and turn the mouse wheel. Ctrl+0 goes back to 100%.'),
     ];
+  }
+
+  zoomRow(id, name) {
+    const now = zoomOf(id);
+    const btn = (label, title, direction, disabled) => h('button', { class: 'btn', title, 'aria-label': title, disabled,
+      onclick: async () => { await changeZoom(id, direction); this.render(); } }, label);
+    return this.row(name, null, h('div', { class: 'zoom-ctl' },
+      btn('−', `Zoom out ${name}`, 'out', now <= ZOOM_STEPS[0]),
+      h('span', { class: 'zoom-now' }, `${now}%`),
+      btn('+', `Zoom in ${name}`, 'in', now >= ZOOM_STEPS.at(-1)),
+      btn('Reset', `Reset ${name} zoom`, 'reset', now === 100)));
   }
 
   notifications() {
@@ -170,7 +185,7 @@ class SettingsView {
       this.row('Start with Windows',
         sw.available ? 'Opens in the tray when you sign in to Windows.' : 'Available in the installed app.',
         this.switch(sw.on, async (on) => { this.app.startWithWindows = await hub.settings.startWithWindows(on); this.render(); }, !sw.available)),
-      this.row('Closing the window', 'Communication Hub keeps running in the tray so you still get notifications. Right-click the tray icon and choose Quit to exit.', null),
+      this.row('Closing the window', 'Closing minimizes Communication Hub to the taskbar, so you still get notifications. To exit, right-click the tray icon and choose Quit, or press Ctrl+Q.', null),
     ];
   }
 
@@ -178,6 +193,8 @@ class SettingsView {
     const s = this.ctx.state;
     const list = s.accounts?.length ? s.accounts : [{ ...s.profile, accountType: s.accountType, active: true }];
     const typeOf = (a) => (a.accountType === 'workspace' ? `Google Workspace · ${a.email.split('@')[1]}` : 'Personal Google account');
+    const actions = addAccountItems(s, (label, fn) => h('button', { class: 'btn', onclick: fn }, icon('plus'), label));
+    if (list.length > 1) actions.push(h('button', { class: 'btn', onclick: () => hub.auth.signOutAll() }, 'Sign out of all accounts'));
     return [
       ...list.map((a) => h('div', { class: 'set-account' },
         avatar(a.name, a.picture, 44),
@@ -187,9 +204,7 @@ class SettingsView {
           h('div', { class: 'muted small' }, typeOf(a))),
         a.active ? null : h('button', { class: 'btn', onclick: () => hub.auth.switchTo(a.id) }, 'Switch'),
         h('button', { class: 'btn', onclick: () => hub.auth.signOut(a.id) }, icon('logout'), 'Sign out'))),
-      h('div', { class: 'set-actions' },
-        ...addAccountItems(s, (label, fn) => h('button', { class: 'btn', onclick: fn }, icon('plus'), label)),
-        list.length > 1 ? h('button', { class: 'btn', onclick: () => hub.auth.signOutAll() }, 'Sign out of all accounts') : null),
+      actions.length ? h('div', { class: 'set-actions' }, ...actions) : null,
       h('p', { class: 'muted small set-note' }, 'All accounts get new-mail notifications. Event reminders come from the account on screen.'),
       s.accountType === 'personal'
         ? h('p', { class: 'muted small set-note' }, "Google Chat isn't shown: Google only offers Chat to other apps for Workspace (work or school) accounts.")
