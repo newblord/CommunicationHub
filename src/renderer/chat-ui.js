@@ -101,6 +101,46 @@ function emojiPicker(anchor, pick, custom = []) {
   search.focus();
 }
 
+/** GIF search. pick gets { url, preview, title }; fromPc runs the file chooser. */
+function gifPicker(anchor, pick, fromPc) {
+  const search = h('input', { type: 'search', placeholder: 'Search KLIPY', 'aria-label': 'Search GIFs' });
+  const cols = [h('div'), h('div')];
+  const note = h('p', { class: 'muted small' });
+  const list = h('div', { class: 'gif-list' }, h('div', { class: 'gif-cols' }, ...cols), note);
+  let run = 0; // the newest search; answers to older ones are ignored
+  let page = 0;
+  let more = false;
+  let busy = false;
+  let tall = [0, 0];
+  const load = async (fresh) => {
+    if (fresh) { run++; page = 0; tall = [0, 0]; cols.forEach((c) => c.replaceChildren()); list.scrollTop = 0; } else if (busy || !more) return;
+    const mine = run;
+    busy = true;
+    note.textContent = 'Loading…';
+    const r = await hub.gifs.search({ q: search.value.trim(), page: page + 1 });
+    if (mine !== run || !list.isConnected) return;
+    busy = false;
+    if (!r.ok) { more = false; note.textContent = r.error; return; }
+    page++;
+    more = r.data.more;
+    for (const g of r.data.list) {
+      const at = tall[0] <= tall[1] ? 0 : 1; // the shorter column
+      tall[at] += g.height / g.width;
+      cols[at].append(h('button', { class: 'gif-btn', title: g.title, 'aria-label': g.title, onclick: () => { closePopup(); pick(g); } },
+        h('img', { src: g.preview, alt: '', style: `aspect-ratio:${g.width}/${g.height}`, referrerpolicy: 'no-referrer' })));
+    }
+    note.textContent = tall[0] ? '' : 'No GIFs found';
+  };
+  let timer;
+  search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => load(true), 350); });
+  list.addEventListener('scroll', () => { if (list.scrollHeight - list.scrollTop - list.clientHeight < 200) load(); });
+  popup(anchor, h('div', { class: 'emoji-picker' }, search, list,
+    h('div', { class: 'gif-foot' }, h('button', { class: 'link-btn small', onclick: () => { closePopup(); fromPc(); } }, 'Choose from this PC'), h('span', { class: 'muted small' }, 'Powered by KLIPY'))),
+  { onClose: () => { run++; clearTimeout(timer); } });
+  search.focus();
+  load(true);
+}
+
 /** A dialog over the window. body is a node; buttons: { label, primary, danger, run } — run may return false to stay open. */
 function chatDialog(title, body, buttons) {
   closePopup();
@@ -153,13 +193,25 @@ const setAside = (s) => s.replace(ESCAPED, (_x, c) => String.fromCharCode(0xE000
 const putBack = (s, before = '') => s.replace(SET_ASIDE, (c) => before + String.fromCharCode(c.charCodeAt(0) - 0xE000));
 const slashes = (s) => String(s || '').split('\\').length;
 
-/** Message text without the stray backslash in "Hi\!". */
-const cleanText = (s) => String(s || '').replace(/\\!/g, '!');
+// The Markdown way of writing a mention or a company emoji, <chat-user data-user="users/123"></chat-user>.
+const CHAT_TAG = /\\?<chat\\?-(user|emoji)\s([^<>]*)>(?:\s*\\?<\\?\/chat\\?-\1\\?>)?/g;
+const chatTag = (whole, _kind, attrs) => {
+  const at = (name) => attrs.replace(/\\/g, '').match(new RegExp(`data-${name}="([^"]*)"`))?.[1];
+  if (/^users\/[^<>\s]+$/.test(at('user') || '')) return `<${at('user')}>`;
+  return at('email') ? `@${at('email')}` : at('emoji-name') || whole;
+};
+
+/** Message text without the stray backslash in "Hi\!", and with mentions the way Google Chat writes them, <users/123>. */
+const cleanText = (s) => String(s || '').replace(/\\!/g, '!').replace(CHAT_TAG, chatTag);
+
+// A GIF from the GIF picker is sent as its address. The picture is shown in its place.
+const GIF_LINK = /<?https:\/\/static\d?\.klipy\.com\/[^\s<>|]+?\.gif(?:\?[^\s<>|]*)?(?:\|[^<>]*)?>?/gi;
+const gifLinks = (s) => [...new Set([...String(s || '').matchAll(GIF_LINK)].map((m) => m[0].replace(/^<|(\|.*)?>$/g, '')))].slice(0, 5);
 
 /** Message text without links that have no words, like "[](https://…/funny.gif)". Google adds one for each GIF, which
     is shown as a picture anyway. shown: false if there is no picture, to leave the bare address instead. */
 const dropEmptyLinks = (s, shown = true) => String(s || '')
-  .replace(/\\?\[\\?\]\\?\((https?:[^\s()]+?)\\?\)/g, shown ? '' : '$1').replace(/^\s*\n|\s+$/g, '');
+  .replace(/\\?\[\\?\]\\?\((https?:[^\s()]+?)\\?\)/g, shown ? '' : '$1').replace(/<(https?:[^\s<>|]+)\|\s*>/g, shown ? '' : '$1').replace(GIF_LINK, shown ? '' : '$&').replace(/^\s*\n|\s+$/g, '');
 
 /** Turns Google Chat's text markup into elements. Everything goes in as text, never as HTML.
     who(userName) → { name, me }; emoji(name) → picture address or null. plain: the message without markup, if

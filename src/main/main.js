@@ -13,6 +13,7 @@ const auth = require('./auth');
 const google = require('./google');
 const mail = require('./mail');
 const chat = require('./chat');
+const gifs = require('./gifs');
 const reminders = require('./reminders');
 const settings = require('./settings');
 const background = require('./background');
@@ -342,7 +343,7 @@ function registerIpc() {
 
   handle('api', (req) => google.request({ method: req?.method, url: req?.url, query: req?.query, body: req?.body, accountId: req?.accountId ? String(req.accountId) : null }));
 
-  handle('mail:pick', () => mail.pickAttachments(win));
+  handle('mail:pick', (kind) => mail.pickAttachments(win, kind));
   handle('mail:send', (msg) => attempt(() => {
     // Never send from a different account than the one the message was written in.
     if (msg?.accountId && msg.accountId !== auth.state().profile?.id) throw new Error('You switched accounts, so this message was not sent.');
@@ -353,6 +354,8 @@ function registerIpc() {
   // The page says which account it is showing, so a file can't go out as another one.
   handle('chat:upload', (args) => attempt(() => chat.upload(args || {})));
   handle('chat:preview', (args) => attempt(() => chat.preview(args || {})));
+  handle('gifs:enabled', () => gifs.enabled());
+  handle('gifs:search', (args) => attempt(() => gifs.search(args || {})));
   handle('chat:save', (args) => attempt(() => chat.save(win, args || {})));
 
   handle('shell:open', (url) => openExternal(url));
@@ -407,10 +410,12 @@ const OLD_NAME = ['Comms', 'Hub'].join(' '); // spelled this way so a rename sea
   if (fs.existsSync(oldDir)) app.setPath('userData', oldDir);
 })();
 
-if (!app.requestSingleInstanceLock()) {
+// The installer runs the app with --quit to close the copy that's already open.
+const firstCopy = app.requestSingleInstanceLock(); // also passes --quit on to the open copy
+if (!firstCopy || process.argv.includes('--quit')) {
   app.quit();
 } else {
-  app.on('second-instance', () => showWindow());
+  app.on('second-instance', (_e, argv) => { if (argv.includes('--quit')) app.quit(); else showWindow(); });
   app.on('before-quit', (e) => {
     isQuitting = true;
     // Finish writing the saved sign-in first, so a sign-out just before quitting isn't lost.

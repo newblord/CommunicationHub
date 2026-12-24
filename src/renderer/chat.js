@@ -5,6 +5,7 @@
    Not offered by Google's API, so not here: typing dots, read receipts, starred messages, others' status. */
 
 const SPACE_KIND = { SPACE: 'Space', GROUP_CHAT: 'Group chat', DIRECT_MESSAGE: 'Direct message' };
+const READ_CHECKS = 20; // unread conversations looked at each time, to see if they were read elsewhere
 const ts = (iso) => (iso ? Date.parse(iso) : 0);
 const PAGE = 50;
 const OUR_SECTIONS = { GROUPS: 'Group Messages', MEETINGS: 'Meetings' }; // sections Google's API doesn't have
@@ -29,7 +30,9 @@ class ChatView {
     this.spaceUsers = new Map(); // spaces/x -> the other people in it (or the app, if there are none), who name unnamed chats
     this.appTried = new Map();   // spaces/x -> lastActiveTime when its app's name was last looked for
     this.appNames = this.savedAppNames();
-    this.unread = new Map();     // spaces/x -> { count, mention }
+    this.unread = new Map();     // spaces/x -> { count, mention, news: [unread messages, when known] }
+    this.readSeq = new Map();    // spaces/x -> goes up each time you mark it read or unread here
+    this.readChecked = new Map();// spaces/x -> when we last looked if it was read elsewhere
     this.readAt = new Map();     // spaces/x -> lastReadTime
     this.seenActive = new Map(); // spaces/x -> lastActiveTime we last checked
     this.setting = new Map();    // spaces/x -> { notificationSetting, muteSetting }
@@ -44,6 +47,9 @@ class ChatView {
     this.spaces = [];
     this.sections = null;
     this.sectionOf = new Map();
+    this.moveSeq = 0;            // goes up with each section you move
+    this.moving = 0;             // section moves Google hasn't saved yet
+    this.moveQueue = Promise.resolve();
     this.showAll = new Set();    // sections opened up past SECTION_MAX
     this.pinned = this.savedPins(); // spaces/x kept at the top of their section, in the order they were pinned
     this.collapsed = new Set();
@@ -57,6 +63,7 @@ class ChatView {
     this.hadAccess = ctx.state.access.chat;
     this.hadFull = this.full;
     this.onKey = (e) => this.shortcut(e);
+    this.onFocus = () => this.checkReadElsewhere(); // back from the browser, perhaps
     this.render();
   }
 
@@ -68,6 +75,7 @@ class ChatView {
     this.timers.forEach(clearInterval);
     this.timers = [];
     document.removeEventListener('keydown', this.onKey);
+    window.removeEventListener('focus', this.onFocus);
     this.sizeWatch?.disconnect();
     closePopup();
   }
@@ -80,6 +88,7 @@ class ChatView {
   }
 
   activate() {
+    this.checkReadElsewhere();
     if (this.open && !this.heldUnread) this.markRead(this.open);
   }
 
@@ -111,6 +120,7 @@ class ChatView {
     this.sizeWatch.observe(this.root);
     this.applyWidths();
     document.addEventListener('keydown', this.onKey);
+    window.addEventListener('focus', this.onFocus);
 
     this.loadSpaces(true);
     if (this.full) {
@@ -212,6 +222,7 @@ class ChatView {
       await this.resolveNames(all.filter((s, i) => i < 100 || this.pinned.has(s.name)));
       if (first && this.full) await this.loadSettings(all.slice(0, 60));
       await this.checkUnread(first);
+      if (!first) await this.checkReadElsewhere();
       if (this.open) this.open = all.find((s) => s.name === this.open.name) || this.open;
       this.renderSpaces();
       if (first && this.page === 'home') this.showHome();
@@ -352,29 +363,74 @@ class ChatView {
   async checkUnread(first) {
     const changed = this.spaces.filter((s) => s.lastActiveTime && Date.now() - ts(s.lastActiveTime) < 30 * 864e5
       && this.seenActive.get(s.name) !== s.lastActiveTime);
-    const found = await mapLimit(changed, 5, async (s) => {
-      const { lastReadTime } = await api('GET', `${CHAT}/users/me/${s.name}/spaceReadState`);
-      if (lastReadTime && ts(s.lastActiveTime) <= ts(lastReadTime)) return { lastReadTime, news: [] };
-      const r = await api('GET', `${CHAT}/${s.name}/messages`, {
-        query: { pageSize: 25, orderBy: 'create_time DESC', filter: lastReadTime ? `create_time > "${lastReadTime}"` : undefined },
-      });
-      const seen = ts(this.localRead()[s.name]);
-      return { lastReadTime, news: (r.messages || []).filter((m) => m.sender?.name !== this.meName && !(m.threadReply && ts(m.createTime) <= seen)) };
-    });
+    const seqs = changed.map((s) => this.readSeq.get(s.name));
+    const found = await mapLimit(changed, 5, (s) => this.findUnread(s));
     for (let i = 0; i < changed.length; i++) {
       const s = changed[i];
-      if (!ok(found[i])) continue; // checked again next time
+      if (!ok(found[i]) || seqs[i] !== this.readSeq.get(s.name)) continue; // checked again next time
       const { lastReadTime, news } = found[i];
       const before = this.seenActive.get(s.name);
       this.seenActive.set(s.name, s.lastActiveTime);
       this.readAt.set(s.name, lastReadTime || null);
       this.learnFrom(news);
       const looking = this.page === 'space' && this.open?.name === s.name && this.ctx.isActive('chat') && !this.heldUnread;
-      this.unread.set(s.name, looking ? { count: 0 } : { count: news.length, mention: news.some((m) => this.mentionsMe(m)) });
+      this.unread.set(s.name, looking ? { count: 0 } : { count: news.length, mention: news.some((m) => this.mentionsMe(m)), news });
       const latest = news.find((m) => !before || ts(m.createTime) > ts(before));
       if (!first && !looking && latest) this.notifyMessage(s, latest);
     }
     this.updateBadge();
+  }
+
+  /** What's unread in a conversation, according to Google. */
+  async findUnread(s) {
+    const { lastReadTime } = await api('GET', `${CHAT}/users/me/${s.name}/spaceReadState`);
+    if (lastReadTime && ts(s.lastActiveTime) <= ts(lastReadTime)) return { lastReadTime, news: [] };
+    const r = await api('GET', `${CHAT}/${s.name}/messages`, {
+      query: { pageSize: 25, orderBy: 'create_time DESC', filter: lastReadTime ? `create_time > "${lastReadTime}"` : undefined },
+    });
+    const seen = ts(this.localRead()[s.name]);
+    const news = (r.messages || []).filter((m) => m.sender?.name !== this.meName && !(m.threadReply && ts(m.createTime) <= seen));
+    return { lastReadTime, news: await this.dropReadReplies(news) };
+  }
+
+  /** Threads have their own read markers. Leaves out the replies already read, here or in another Google Chat. */
+  async dropReadReplies(news) {
+    const threads = [...new Set(news.filter((m) => m.threadReply && m.thread?.name).map((m) => m.thread.name))];
+    const got = await mapLimit(threads, 5, (t) => api('GET', `${CHAT}/users/me/${t}/threadReadState`));
+    const read = new Map(threads.map((t, i) => [t, ok(got[i]) ? ts(got[i].lastReadTime) : 0]));
+    return news.filter((m) => !(m.threadReply && ts(m.createTime) <= (read.get(m.thread?.name) || 0)));
+  }
+
+  /** Reading a chat in the browser or on a phone isn't activity, so look again at the ones that show as unread. */
+  async checkReadElsewhere() {
+    if (this.checkingRead || !this.ctx.state.access.chat) return;
+    this.checkingRead = true;
+    try {
+      const list = this.spaces.filter((s) => this.isUnread(s))
+        .sort((a, b) => (this.readChecked.get(a.name) || 0) - (this.readChecked.get(b.name) || 0)).slice(0, READ_CHECKS);
+      let changed = false;
+      await mapLimit(list, 5, async (s) => {
+        const seq = this.readSeq.get(s.name);
+        const had = this.unread.get(s.name);
+        this.readChecked.set(s.name, Date.now());
+        const { lastReadTime } = await api('GET', `${CHAT}/users/me/${s.name}/spaceReadState`);
+        const moved = ts(lastReadTime) - ts(this.readAt.get(s.name));
+        let news;
+        if (moved < 0 || (moved && !had.news)) news = (await this.findUnread(s)).news;
+        else if (had.news) news = await this.dropReadReplies(had.news.filter((m) => ts(m.createTime) > ts(lastReadTime)));
+        else return; // marked unread here, and nothing has changed since
+        // Something newer happened while we were asking: that answer wins.
+        if (seq !== this.readSeq.get(s.name) || this.unread.get(s.name) !== had) return;
+        this.readAt.set(s.name, lastReadTime || null);
+        if (news.length === had.count) return;
+        this.unread.set(s.name, { count: news.length, mention: news.some((m) => this.mentionsMe(m)), news });
+        changed = true;
+      });
+      if (!changed) return;
+      this.renderSpaces();
+      if (this.page === 'home') this.renderHome();
+      this.updateBadge();
+    } finally { this.checkingRead = false; }
   }
 
   mentionsMe(m) {
@@ -387,11 +443,31 @@ class ChatView {
     if (this.isMuted(s) || this.status?.state === 'DO_NOT_DISTURB' || set?.notificationSetting === 'OFF' || m.silent) return;
     if (s.spaceType === 'SPACE' && set?.notificationSetting === 'FOR_YOU' && !this.mentionsMe(m)) return;
     if (set?.notificationSetting === 'MAIN_CONVERSATIONS' && m.threadReply && !this.mentionsMe(m)) return;
-    await this.loadPeople([m.sender?.name]);
+    await this.loadPeople(this.peopleIn([m]));
     const who = this.personName(m.sender);
     const title = this.spaceTitle(s);
     const text = this.snippet(m);
     notify('chat', title, title === who ? text : `${who}: ${text}`, () => { this.ctx.show('chat'); this.goToMessage(m); });
+  }
+
+  /** Message text for places that show plain words: <users/123> becomes @Name. */
+  words(s, m) {
+    return cleanText(s).replace(/<(users\/[^<>\s]+)>/g, (_x, id) => `@${this.mentionName(id, m)}`);
+  }
+
+  mentionName(id, m) {
+    if (id === this.meName) return this.ctx.state.profile.name;
+    const name = this.personName({ name: id });
+    if (name !== 'Unknown person') return name;
+    // Not looked up yet, or outside the company: the message itself has the name as it was typed.
+    const a = (m?.annotations || []).find((x) => x.userMention?.user?.name === id);
+    return a?.length > 1 ? String(m.text || '').slice(a.startIndex || 0, (a.startIndex || 0) + a.length).replace(/^@/, '') || name : name;
+  }
+
+  /** Everyone who wrote or is mentioned in these messages. */
+  peopleIn(messages) {
+    return messages.flatMap((m) => [m.sender?.name, ...(m.annotations || []).map((a) => a.userMention?.user?.name),
+      ...[m.formattedText, m.quotedMessageMetadata?.quotedMessageSnapshot?.text].flatMap((t) => [...cleanText(t).matchAll(/<(users\/\d+)>/g)].map((x) => x[1]))]);
   }
 
   /** One line of a message, for lists and notifications. */
@@ -399,7 +475,7 @@ class ChatView {
     if (!m) return '';
     if (m.deleteTime) return 'Message deleted';
     const raw = m.text || m.quotedMessageMetadata?.quotedMessageSnapshot?.text;
-    const text = cleanText(dropEmptyLinks(raw)).replace(/\s+/g, ' ').trim();
+    const text = this.words(dropEmptyLinks(raw), m).replace(/\s+/g, ' ').trim();
     return text || (m.attachment?.length ? `Sent ${m.attachment[0].contentName || 'an attachment'}` : m.attachedGifs?.length || raw?.trim() ? 'Sent a GIF' : m.fallbackText || 'Sent a card');
   }
 
@@ -423,11 +499,16 @@ class ChatView {
     return all;
   }
 
+  /** Read-state answers asked for before this moment are out of date. */
+  markedHere(s) { this.readSeq.set(s.name, (this.readSeq.get(s.name) || 0) + 1); }
+
   async setRead(s, time) {
+    this.markedHere(s);
     try {
-      await api('PATCH', `${CHAT}/users/me/${s.name}/spaceReadState`, { query: { updateMask: 'last_read_time' }, body: { lastReadTime: time } });
+      const r = await api('PATCH', `${CHAT}/users/me/${s.name}/spaceReadState`, { query: { updateMask: 'last_read_time' }, body: { lastReadTime: time } });
+      this.markedHere(s);
       this.localRead(s.name, time);
-      this.readAt.set(s.name, time);
+      this.readAt.set(s.name, r?.lastReadTime || time);
       this.unread.set(s.name, { count: 0 });
       this.renderSpaces();
       this.updateBadge();
@@ -443,9 +524,11 @@ class ChatView {
       if (!target) return;
       const time = new Date(ts(target.createTime) - 1).toISOString();
       if (this.open?.name === s.name) { this.heldUnread = true; this.unreadFrom = time; }
-      await api('PATCH', `${CHAT}/users/me/${s.name}/spaceReadState`, { query: { updateMask: 'last_read_time' }, body: { lastReadTime: time } });
+      this.markedHere(s);
+      const r = await api('PATCH', `${CHAT}/users/me/${s.name}/spaceReadState`, { query: { updateMask: 'last_read_time' }, body: { lastReadTime: time } });
+      this.markedHere(s);
       this.localRead(s.name, null);
-      this.readAt.set(s.name, time);
+      this.readAt.set(s.name, r?.lastReadTime || time);
       this.unread.set(s.name, { count: Math.max(1, this.open?.name === s.name ? this.messages.filter((x) => ts(x.createTime) > ts(time) && x.sender?.name !== this.meName).length : 1) });
       this.renderSpaces();
       this.updateBadge();
@@ -456,10 +539,12 @@ class ChatView {
   // ---------- the list on the left ----------
 
   async loadSections() {
+    if (this.moving) return; // read again once the move is saved
+    const seq = this.moveSeq;
     try {
       const sections = await this.listAll(`${CHAT}/users/me/sections`, 'sections');
       const items = await mapLimit(sections, 4, (x) => this.listAll(`${CHAT}/${x.name}/items`, 'sectionItems'));
-      if (items.some((x) => !ok(x))) return; // keep what we had
+      if (items.some((x) => !ok(x)) || seq !== this.moveSeq) return; // keep what we had
       this.sectionOf = new Map(sections.flatMap((x, i) => items[i].map((it) => [it.space, x.name])));
       this.sections = sections.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
       this.renderSpaces();
@@ -470,10 +555,117 @@ class ChatView {
     const list = [...(this.sections || [{ name: 'dm', type: 'DEFAULT_DIRECT_MESSAGES' }, { name: 'spaces', type: 'DEFAULT_SPACES' }, { name: 'apps', type: 'DEFAULT_APPS' }])];
     // Two sections of our own: Group Messages below Direct messages, and Meetings below that and Spaces, as in
     // Google Chat. If there already is a section by that name, it is used instead.
+    // Google keeps the order of its sections. Ours follow the section they were last put below on this PC.
+    const order = this.savedOrder();
+    const put = (own, usual) => {
+      const at = order.indexOf(own.name);
+      const above = order.slice(0, Math.max(0, at)).reverse().find((name) => list.some((x) => x.name === name));
+      list.splice(at < 0 ? usual : above ? list.findIndex((x) => x.name === above) + 1 : 0, 0, own);
+    };
     const after = (...types) => Math.max(...types.map((t) => list.findIndex((x) => x.type === t))) + 1;
-    if (!list.some((x) => this.isOurs('GROUPS', x))) list.splice(after('DEFAULT_DIRECT_MESSAGES'), 0, { name: 'groups', type: 'GROUPS' });
-    if (!list.some((x) => this.isOurs('MEETINGS', x))) list.splice(after('DEFAULT_DIRECT_MESSAGES', 'GROUPS', 'DEFAULT_SPACES'), 0, { name: 'meetings', type: 'MEETINGS' });
+    if (!list.some((x) => this.isOurs('GROUPS', x))) put({ name: 'groups', type: 'GROUPS' }, after('DEFAULT_DIRECT_MESSAGES'));
+    if (!list.some((x) => this.isOurs('MEETINGS', x))) put({ name: 'meetings', type: 'MEETINGS' }, after('DEFAULT_DIRECT_MESSAGES', 'GROUPS', 'DEFAULT_SPACES'));
     return list;
+  }
+
+  savedOrder() {
+    try { const o = JSON.parse(localStorage.getItem(`chat-section-order-${this.accountId}`)); return Array.isArray(o) ? o : []; } catch { return []; }
+  }
+
+  /** Puts a section above another one, or last when before is null. */
+  moveSection(name, before) {
+    const all = this.shownSections.map((x) => x.name);
+    const order = all.filter((x) => x !== name);
+    if (!this.sections || before === name || order.length === all.length) return;
+    order.splice(before ? order.indexOf(before) : order.length, 0, name);
+    if (order.join() === all.join()) return;
+    localStorage.setItem(`chat-section-order-${this.accountId}`, JSON.stringify(order));
+    // Then the same order in Google Chat, for the sections it knows. Only moves up are used: a section moved
+    // down is the ones it passes moved up, so the place asked for never depends on what is being moved.
+    const now = [...this.sections];
+    const places = now.map((x, i) => (now.every((y, j) => y.sortOrder > (j ? now[j - 1].sortOrder : 0)) ? x.sortOrder : i + 1));
+    const steps = [];
+    order.filter((x) => now.some((y) => y.name === x)).forEach((x, i) => {
+      const at = now.findIndex((y) => y.name === x);
+      if (at === i) return;
+      now.splice(i, 0, ...now.splice(at, 1));
+      steps.push({ name: x, sortOrder: places[i] });
+    });
+    this.sections = now.map((x, i) => ({ ...x, sortOrder: places[i] }));
+    this.moveSeq++;
+    this.renderSpaces();
+    if (steps.length) this.saveMoves(steps);
+  }
+
+  saveMoves(steps) {
+    const { accountId } = this;
+    this.moving++;
+    this.moveQueue = this.moveQueue.then(async () => {
+      try {
+        for (const { name, sortOrder } of steps) await api('POST', `${CHAT}/${name}:position`, { accountId, body: { sortOrder } });
+      } catch (e) { chatError(e); }
+      this.moving--;
+      if (accountId === this.accountId) await this.loadSections();
+    });
+  }
+
+  /** Drag a section's name up or down to move the section. */
+  dragSection(e, x) {
+    if (e.button || !this.sections || this.filter) return;
+    const list = this.spaceList;
+    const from = e.clientY;
+    let y = from;
+    let on = false;
+    let before;
+    let scroller;
+    const heads = () => [...list.querySelectorAll('.chat-section')];
+    const clear = () => { list.classList.remove('drop-end'); heads().forEach((el) => el.classList.remove('drop-here', 'moving')); };
+    const show = () => {
+      clear();
+      const all = heads();
+      const tops = all.map((el) => el.getBoundingClientRect().top);
+      const end = list.lastElementChild.getBoundingClientRect().bottom;
+      const at = all.findIndex((_el, i) => y < (tops[i] + (tops[i + 1] ?? end)) / 2);
+      before = at < 0 ? null : all[at].dataset.section;
+      if (at < 0) list.classList.add('drop-end'); else all[at].classList.add('drop-here');
+      all.find((el) => el.dataset.section === x.name)?.classList.add('moving');
+    };
+    const move = (ev) => {
+      y = ev.clientY;
+      if (!on) {
+        if (Math.abs(y - from) < 6) return;
+        on = true;
+        list.setPointerCapture(e.pointerId);
+        list.classList.add('sorting');
+        scroller = setInterval(() => { // near the top or bottom edge, the list scrolls
+          const r = list.getBoundingClientRect();
+          const by = y < r.top + 30 ? -12 : y > r.bottom - 30 ? 12 : 0;
+          if (by) { list.scrollTop += by; show(); }
+        }, 30);
+      }
+      show();
+    };
+    const stop = (ev) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      document.removeEventListener('keydown', key, true);
+      clearInterval(scroller);
+      if (!on) return;
+      on = false;
+      clear();
+      list.classList.remove('sorting');
+      // Letting go must not also click what is under the pointer.
+      const swallow = (c) => { c.stopPropagation(); c.preventDefault(); };
+      window.addEventListener('click', swallow, true);
+      setTimeout(() => window.removeEventListener('click', swallow, true), 0);
+      if (ev.type === 'pointerup') this.moveSection(x.name, before);
+    };
+    const key = (ev) => { if (ev.key === 'Escape' && on) { ev.preventDefault(); ev.stopPropagation(); stop(ev); } };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    document.addEventListener('keydown', key, true);
   }
 
   /** Whether x is the section for type, by name, so one made in Google Chat counts too. */
@@ -528,8 +720,8 @@ class ChatView {
       const max = Math.max(SECTION_MAX, top.length); // pinned ones are never hidden
       if (!list.length && (this.filter || x.type === 'DEFAULT_APPS' || OUR_SECTIONS[x.type])) continue;
       const shut = this.collapsed.has(x.name) && !this.filter;
-      nodes.push(h('div', { class: 'chat-section' },
-        h('button', { class: 'chat-section-name', 'data-key': x.name, 'aria-expanded': String(!shut), onclick: () => this.toggleSection(x) }, icon(shut ? 'right' : 'down'), this.sectionTitle(x)),
+      nodes.push(h('div', { class: 'chat-section', 'data-section': x.name },
+        h('button', { class: 'chat-section-name', 'data-key': x.name, 'aria-expanded': String(!shut), onpointerdown: (e) => this.dragSection(e, x), onclick: () => this.toggleSection(x) }, icon(shut ? 'right' : 'down'), this.sectionTitle(x)),
         this.sections ? h('button', { class: 'icon-btn mini', title: 'Section options', onclick: (e) => this.sectionMenu(e.currentTarget, x) }, icon('more')) : null));
       // A closed section still shows what's unread, as in Google Chat.
       const news = (y) => this.isUnread(y) && !this.isMuted(y);
@@ -595,8 +787,12 @@ class ChatView {
 
   sectionMenu(anchor, x) {
     const custom = x.type === 'CUSTOM_SECTION';
+    const shown = [...this.spaceList.querySelectorAll('.chat-section')].map((el) => el.dataset.section);
+    const at = shown.indexOf(x.name);
     popupMenu(anchor, [
       { label: 'New section', icon: 'plus', run: () => this.nameDialog('New section', '', 'Create', async (displayName) => { await api('POST', `${CHAT}/users/me/sections`, { body: { type: 'CUSTOM_SECTION', displayName } }); await this.loadSections(); }) },
+      at > 0 && !this.filter ? { label: 'Move section up', icon: 'up', run: () => this.moveSection(x.name, shown[at - 1]) } : null,
+      at < shown.length - 1 && !this.filter ? { label: 'Move section down', icon: 'down', run: () => this.moveSection(x.name, shown[at + 2] || null) } : null,
       custom ? { label: 'Rename section', icon: 'pen', run: () => this.nameDialog('Rename section', x.displayName, 'Save', async (displayName) => { await api('PATCH', `${CHAT}/${x.name}`, { query: { updateMask: 'display_name' }, body: { displayName } }); await this.loadSections(); }) } : null,
       custom ? { label: 'Delete section', icon: 'trash', danger: true, run: () => chatDialog(`Delete “${x.displayName}”?`, h('p', {}, 'Its conversations are kept, and go back to the sections they came from.'), [{ label: 'Delete', danger: true, run: async () => { await api('DELETE', `${CHAT}/${x.name}`); await this.loadSections(); } }]) } : null,
     ]);
@@ -771,7 +967,7 @@ class ChatView {
       need.forEach((s, i) => { if (ok(got[i])) this.lastMessage.set(s.name, { active: s.lastActiveTime, message: got[i].messages?.[0] }); });
       const msgs = need.map((s) => this.lastMessage.get(s.name)?.message).filter(Boolean);
       this.learnFrom(msgs);
-      await this.loadPeople(msgs.map((m) => m.sender?.name));
+      await this.loadPeople(this.peopleIn(msgs));
     }
     if (this.page === 'home') this.renderHome();
   }
@@ -826,7 +1022,7 @@ class ChatView {
       const r = await api('POST', `${CHAT}/spaces/-/messages:search`, { body: { filter, pageSize: 25, pageToken } });
       const found = (r.results || []).map((x) => x.message).filter(Boolean);
       this.learnFrom(found);
-      await this.loadPeople(found.map((m) => m.sender?.name));
+      await this.loadPeople(this.peopleIn(found));
       if (seq !== box.seq) return;
       const rows = found.map((m) => this.resultRow(m, true));
       if (r.nextPageToken) rows.push(h('button', { class: 'btn load-older', onclick: (e) => { e.currentTarget.remove(); this.fillSearch(box, filter, none, r.nextPageToken); } }, 'More results'));
@@ -929,7 +1125,7 @@ class ChatView {
     });
     const messages = (r.messages || []).reverse();
     this.learnFrom(messages);
-    await this.loadPeople(messages.map((m) => m.sender?.name));
+    await this.loadPeople(this.peopleIn(messages));
     return { messages, nextPageToken: r.nextPageToken };
   }
 
@@ -1078,7 +1274,7 @@ class ChatView {
   textOptions(m) {
     const extra = new Map((m.annotations || []).filter((a) => a.customEmojiMetadata?.customEmoji).map((a) => [String(a.customEmojiMetadata.customEmoji.emojiName).replace(/:/g, ''), a.customEmojiMetadata.customEmoji.temporaryImageUri]));
     return {
-      who: (name) => ({ me: name === this.meName || name === 'users/all', name: name === this.meName ? this.ctx.state.profile.name : this.personName({ name }) }),
+      who: (name) => ({ me: name === this.meName || name === 'users/all', name: this.mentionName(name, m) }),
       emoji: (name) => { const u = extra.get(name) || this.emojiUrl(name); return /^https:/i.test(u || '') ? u : null; },
     };
   }
@@ -1103,17 +1299,18 @@ class ChatView {
     const quoted = m.quotedMessageMetadata;
     const snap = quoted?.quotedMessageSnapshot;
     const forward = quoted?.quoteType === 'FORWARD';
-    const hasPicture = !!(m.attachedGifs?.length || m.attachment?.length || m.cardsV2?.length);
+    const gifs = [...new Set([...(m.attachedGifs || []).map((g) => g.uri), ...gifLinks(m.text)])].filter((u) => /^https:/i.test(u || ''));
+    const hasPicture = !!(gifs.length || m.attachment?.length || m.cardsV2?.length);
     const text = dropEmptyLinks(m.formattedText || m.text, hasPicture);
     const parts = [
       forward ? h('div', { class: 'forwarded small muted' }, icon('forward'), `Forwarded${quoted.forwardedMetadata?.spaceDisplayName ? ` from ${quoted.forwardedMetadata.spaceDisplayName}` : ''}`) : null,
       quoted ? h('button', { class: 'quote', title: 'Go to the original message', onclick: () => this.goToQuoted(quoted.name) },
         h('strong', {}, /^users\//.test(snap?.sender || '') ? this.personName({ name: snap.sender }) : snap?.sender || 'Message'),
-        h('span', {}, cleanText(dropEmptyLinks(snap?.text)) || (snap?.attachments?.length ? 'Attachment' : snap?.text ? 'GIF' : ''))) : null,
+        h('span', {}, this.words(dropEmptyLinks(snap?.text)) || (snap?.attachments?.length ? 'Attachment' : snap?.text ? 'GIF' : ''))) : null,
       text ? chatText(text, { ...this.textOptions(m), plain: dropEmptyLinks(m.text, hasPicture) }) : null,
       ...(m.attachment || []).concat(forward ? snap?.attachments || [] : []).map((a) => this.attachmentNode(a)),
       ...(m.localFiles || []).map((f) => h('div', { class: 'chat-file' }, icon('clip'), f)),
-      ...(m.attachedGifs || []).map((g) => (/^https:/i.test(g.uri || '') ? h('img', { class: 'chat-pic', src: g.uri, alt: 'GIF', referrerpolicy: 'no-referrer' }) : null)),
+      ...gifs.map((src) => h('img', { class: 'chat-pic', src, alt: 'GIF', referrerpolicy: 'no-referrer' })),
       ...chatCards(m),
     ].filter(Boolean);
     if (!parts.length) parts.push(h('div', { class: 'muted' }, m.fallbackText || 'This message can only be shown in Google Chat.'));
@@ -1280,7 +1477,7 @@ class ChatView {
       '-',
       { label: 'Mark as unread', icon: 'unread', run: () => this.markUnread(this.open, m) },
       this.full ? { label: pin ? 'Unpin' : 'Pin', icon: 'tack', run: () => this.togglePin(m, pin) } : null,
-      m.text ? { label: 'Copy text', icon: 'copy', run: () => { navigator.clipboard.writeText(cleanText(dropEmptyLinks(m.text, false))); toast('Text copied'); } } : null,
+      m.text ? { label: 'Copy text', icon: 'copy', run: () => { navigator.clipboard.writeText(this.words(dropEmptyLinks(m.text, false), m)); toast('Text copied'); } } : null,
       { label: 'Copy link to this message', icon: 'link', run: () => { navigator.clipboard.writeText(this.messageLink(m)); toast('Link copied'); } },
       mine ? '-' : null,
       mine ? { label: 'Edit', icon: 'pen', run: () => this.edit(m) } : null,
@@ -1344,7 +1541,7 @@ class ChatView {
   toEditable(m) {
     const mentions = new Map();
     const text = cleanText(m.formattedText || m.text).replace(/<(users\/[^<>\s]+)>/g, (_x, id) => {
-      const name = id === this.meName ? this.ctx.state.profile.name : this.personName({ name: id });
+      const name = this.mentionName(id, m);
       mentions.set(name, id);
       return `@${name}`;
     }).replace(/<(https?:[^<>|\s]+)>/g, '$1'); // plain links come back in brackets
@@ -1764,6 +1961,7 @@ class ChatComposer {
     this.space = space;
     this.thread = thread;
     this.files = [];
+    this.gif = null; // one from the GIF search, sent as a link after the text
     this.quoted = null;
     const draft = view.drafts.get(this.key);
     this.mentions = draft?.mentions || new Map(); // name as typed -> users/123
@@ -1779,6 +1977,7 @@ class ChatComposer {
       h('div', { class: 'composer-bar' },
         btn('format', 'Formatting', () => { const off = this.formats.classList.toggle('hidden'); localStorage.setItem('chat-format', off ? '0' : '1'); this.input.focus(); }),
         btn('smile', 'Emoji', (el) => emojiPicker(el, (e) => this.insert(e.unicode || `:${e.custom.name}:`), view.customEmoji)),
+        btn('gif', 'GIF', (el) => this.pickGif(el)),
         btn('at', 'Mention someone', () => { this.insert('@'); this.complete(); }),
         btn('clip', 'Attach files', () => this.pick()),
         btn('video', 'Add a Meet link', (el) => this.meet(el)),
@@ -1808,7 +2007,7 @@ class ChatComposer {
   changed() {
     this.input.style.height = 'auto';
     if (this.input.scrollHeight) this.input.style.height = `${Math.min(180, this.input.scrollHeight)}px`;
-    this.sendBtn.disabled = !this.input.value.trim() && !this.files.length;
+    this.sendBtn.disabled = !this.input.value.trim() && !this.files.length && !this.gif;
   }
 
   /** @Name becomes <users/123>, which is how Google Chat writes a mention. Longest names first. */
@@ -1938,13 +2137,19 @@ class ChatComposer {
   drawExtras() {
     this.extras.replaceChildren(...[
       this.quoted ? h('div', { class: 'quote' }, h('strong', {}, this.view.personName(this.quoted.sender)), h('span', {}, this.view.snippet(this.quoted)), h('button', { class: 'icon-btn mini', title: 'Remove quote', onclick: () => this.setQuote(null) }, icon('close'))) : null,
+      this.gif ? h('span', { class: 'gif-chosen' }, h('img', { src: this.gif.preview, alt: this.gif.title, referrerpolicy: 'no-referrer' }), h('button', { class: 'icon-btn mini', title: 'Remove GIF', onclick: () => { this.gif = null; this.drawExtras(); this.input.focus(); } }, icon('close'))) : null,
       ...this.files.map((f) => h('span', { class: 'chat-file' }, icon('clip'), f.name, h('span', { class: 'muted small' }, fmtSize(f.size)), h('button', { class: 'icon-btn mini', title: `Remove ${f.name}`, onclick: () => { this.files.splice(this.files.indexOf(f), 1); this.drawExtras(); } }, icon('close')))),
     ].filter(Boolean));
     this.changed();
   }
 
-  async pick() {
-    this.files.push(...await hub.mail.pickAttachments());
+  async pickGif(btn) {
+    if (!await hub.gifs.enabled()) { this.pick('gif'); return; }
+    gifPicker(btn, (g) => { this.gif = g; this.drawExtras(); this.input.focus(); }, () => this.pick('gif'));
+  }
+
+  async pick(kind) {
+    this.files.push(...await hub.mail.pickAttachments(kind));
     this.drawExtras();
     this.input.focus();
   }
@@ -1964,11 +2169,12 @@ class ChatComposer {
   }
 
   send() {
-    const plain = this.input.value.trim();
+    const plain = [this.input.value.trim(), this.gif?.url].filter(Boolean).join('\n');
     if (!plain && !this.files.length) return;
     this.view.send(this.space, { text: ChatComposer.encode(plain, this.mentions), plain, files: this.files, quote: this.quoted, thread: this.thread });
     this.input.value = '';
     this.files = [];
+    this.gif = null;
     this.quoted = null;
     this.mentions = new Map();
     this.hideSuggest();

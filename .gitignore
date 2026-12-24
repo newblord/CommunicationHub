@@ -12,6 +12,8 @@ google-oauth.json
 google-oauth-work.json
 # Company name and domain for the work installer
 work-account.json
+# Key for GIF search in Chat
+gif-key.json
 
 # Logs and temporary files
 npm-debug.log*

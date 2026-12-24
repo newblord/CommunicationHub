@@ -3,7 +3,7 @@
 const { BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 
-const WIDTH = 380;
+const WIDTH = 460;
 const HEAD = 52;      // window header height (px)
 const ROW = 112;      // one reminder card
 const MAX_ROWS = 3;   // beyond this the list scrolls
@@ -12,7 +12,7 @@ const MARGIN = 16;
 let rwin = null;
 let deps = null;      // { icon, joinMeet(url), openEvent(key) }
 const items = new Map();   // key -> reminder
-const snoozed = new Map(); // key -> timeout
+const snoozed = new Map(); // key -> timeout, replaced as the time gets closer
 let chime = false;
 let pendingMove = false;
 let accent = '#3b6ef5';
@@ -151,6 +151,14 @@ function add(reminder, { silent } = {}) {
   return { ok: true };
 }
 
+/** Shows r again at a time. Looks at the clock every minute, since one long timer runs late after the PC sleeps
+    and can't cover an event that is weeks away. */
+function wakeAt(r, time) {
+  const left = time - Date.now();
+  if (left <= 0) { snoozed.delete(r.key); add(r); return; }
+  snoozed.set(r.key, setTimeout(() => wakeAt(r, time), Math.min(left, 60000)));
+}
+
 function act(key, action, minutes) {
   if (action === 'dismissAll') {
     items.clear();
@@ -163,8 +171,9 @@ function act(key, action, minutes) {
   if (action === 'join' && r.meetLink) deps.joinMeet(r.meetLink);
   else if (action === 'open') deps.openEvent(r.key);
   else if (action === 'snooze') {
-    const mins = Math.min(Math.max(Number(minutes) || 5, 1), 24 * 60);
-    snoozed.set(key, setTimeout(() => { snoozed.delete(key); add(r); }, mins * 60000));
+    // 'start' waits until the event begins; otherwise a number of minutes from now.
+    if (minutes === 'start') wakeAt(r, Date.parse(r.start));
+    else wakeAt(r, Date.now() + Math.min(Math.max(Number(minutes) || 5, 1), 24 * 60) * 60000);
   }
   push();
 }

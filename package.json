@@ -1,7 +1,7 @@
 {
   "name": "comms-hub",
   "productName": "Communication Hub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Gmail, Google Chat and Google Meet in one desktop window",
   "author": "Communication Hub",
   "main": "src/main/main.js",
@@ -27,13 +27,15 @@
       "package.json",
       "google-oauth.json",
       "google-oauth-work.json",
-      "work-account.json"
+      "work-account.json",
+      "gif-key.json"
     ],
     "win": {
       "target": "nsis",
       "icon": "assets/icon.png"
     },
     "nsis": {
+      "include": "build/installer.nsh",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

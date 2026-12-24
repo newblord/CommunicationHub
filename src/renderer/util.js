@@ -36,6 +36,7 @@ const ICONS = {
   mute: '<path d="M6 8a6 6 0 0 1 9.5-4.9M18 9c0 6 3 8 3 8H8M4 17s2-1.4 2.700-4.500M10 21h4M3 3l18 18"/>',
   home: '<path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/>',
   at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5.500a2.500 2.500 0 0 0 5 0V12a9 9 0 1 0-3.500 7.100"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   format: '<path d="M6 18 11 5h2l5 13M8 13.500h8"/>',
   bold: '<path d="M7 5h6a3.500 3.500 0 0 1 0 7H7zM7 12h7a3.500 3.500 0 0 1 0 7H7z"/>',
@@ -62,6 +63,7 @@ const ICONS = {
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
+  gif: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M9.5 10a2 2 0 1 0 0 4v-2H8.7M12.8 9.8v4.4M15.6 14.2V9.8h2.6M15.6 12h2"/>',
   clip: '<path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
@@ -96,10 +98,22 @@ function icon(name, cls = '') {
   return svg;
 }
 
+/** Google writes and reads formatted messages in one of two ways, and picks Markdown for some projects. This app
+    uses Google Chat's own (*bold*, <users/123>), so every request with message text says so. */
+function withMarkup(method, url, opts) {
+  const markupSyntax = 'MARKUP_SYNTAX_CHAT';
+  const path = url.startsWith(`${CHAT}/`) ? url.slice(CHAT.length + 1) : '';
+  if (path === 'spaces/-/messages:search') return { ...opts, body: { ...opts.body, markupSyntax } };
+  if (!/^spaces\/[^/]+\/messages(\/[^/]+)?$/.test(path)) return opts;
+  if (method === 'GET') return { ...opts, query: { ...opts.query, markupSyntax } };
+  return opts.body?.text ? { ...opts, body: { ...opts.body, markupSyntax } } : opts;
+}
+
 /** Calls a Google API through the main process. Throws on failure. */
 async function api(method, url, opts = {}) {
   // Tied to the account on screen: after switching accounts, late replies for the old one are refused.
   const accountId = opts.accountId || (typeof App !== 'undefined' ? App.userId : null);
+  opts = withMarkup(method, url, opts);
   const r = await hub.api({ method, url, query: opts.query, body: opts.body, accountId });
   if (!r.ok) {
     const err = new Error(r.message || 'Request failed');
@@ -107,6 +121,8 @@ async function api(method, url, opts = {}) {
     err.reason = r.reason;
     throw err;
   }
+  // The answer to a sent message can come back as Markdown. What was sent is the same text in Chat's own markup.
+  if (opts.body?.markupSyntax && opts.body.text && r.data?.formattedText) r.data.formattedText = opts.body.text;
   return r.data;
 }
 

@@ -13,8 +13,10 @@ const MAX_TOTAL = 25 * 1024 * 1024;
 const pickedFiles = new Set();
 const savedFiles = new Set();
 
-async function pickAttachments(win) {
-  const r = await dialog.showOpenDialog(win, { title: 'Attach files', properties: ['openFile', 'multiSelections'] });
+async function pickAttachments(win, kind) {
+  const r = await dialog.showOpenDialog(win, kind === 'gif'
+    ? { title: 'Choose a GIF', properties: ['openFile'], filters: [{ name: 'GIFs', extensions: ['gif'] }] }
+    : { title: 'Attach files', properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return [];
   return r.filePaths.map((p) => {
     pickedFiles.add(p);

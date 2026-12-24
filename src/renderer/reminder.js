@@ -4,6 +4,7 @@ const titleEl = document.getElementById('title');
 const dismissAllBtn = document.getElementById('dismiss-all');
 let reminders = [];
 
+const snoozeFor = new Map(); // key -> the choice made in its list, kept when the cards are redrawn
 const SNOOZE = [[5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour']];
 
 function el(tag, props = {}, ...kids) {
@@ -31,7 +32,11 @@ function card(r) {
   const start = new Date(r.start);
   const end = r.end ? new Date(r.end) : null;
   const rel = relative(start);
-  const snoozeSel = el('select', { title: 'Snooze for' }, ...SNOOZE.map(([v, t]) => el('option', { value: String(v), textContent: t })));
+  // Until the event starts, it can also be snoozed to exactly that moment.
+  const choices = start.getTime() > Date.now() ? [['start', '0 min before start'], ...SNOOZE] : SNOOZE;
+  const snoozeSel = el('select', { title: 'Snooze for', onchange: () => snoozeFor.set(r.key, snoozeSel.value) }, ...choices.map(([v, t]) => el('option', { value: String(v), textContent: t })));
+  snoozeSel.value = snoozeFor.get(r.key) || '5';
+  if (!snoozeSel.value) snoozeSel.value = '5';
   const act = (action, minutes) => window.reminderHub.act(r.key, action, minutes);
   return el('div', { class: 'card' },
     el('div', { class: 'bar', style: `background:${r.color}` }),
@@ -46,7 +51,7 @@ function card(r) {
         el('button', { class: r.meetLink ? '' : 'primary', textContent: 'Open', title: 'Show the event in Communication Hub', onclick: () => act('open') }),
         el('div', { class: 'grow' }),
         snoozeSel,
-        el('button', { textContent: 'Snooze', onclick: () => act('snooze', Number(snoozeSel.value)) }),
+        el('button', { textContent: 'Snooze', onclick: () => act('snooze', snoozeSel.value === 'start' ? 'start' : Number(snoozeSel.value)) }),
         el('button', { textContent: 'Dismiss', onclick: () => act('dismiss') }))));
 }
 
@@ -81,6 +86,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && reminder
 window.reminderHub.onList(({ list, chime: ring, accent }) => {
   if (/^#[0-9a-f]{6}$/i.test(accent || '')) document.documentElement.style.setProperty('--accent', accent);
   reminders = list || [];
+  for (const k of snoozeFor.keys()) if (!reminders.some((r) => r.key === k)) snoozeFor.delete(k);
   render();
   if (ring) chime();
 });

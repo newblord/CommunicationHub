@@ -67,7 +67,7 @@ Optional `work-account.json` names the company and limits the work sign-in to it
 { "name": "Acme", "domain": "acme.com" }
 ```
 
-**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.0.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
+**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.1.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
 
 **Creating the work client** (sign in to <https://console.cloud.google.com/> with your *work* account; if it says you can't create projects, ask IT to do these steps or to give you the *Project Creator* role):
 
@@ -79,10 +79,19 @@ Optional `work-account.json` names the company and limits the work sign-in to it
 
 **Installers:**
 
-- `npm run dist` → `Communication Hub Setup 1.0.0.exe`: includes every client file present (yours: personal + work buttons).
-- `npm run dist:work` → `Communication Hub Work Setup 1.0.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
+- `npm run dist` → `Communication Hub Setup 1.1.0.exe`: includes every client file present (yours: personal + work buttons).
+- `npm run dist:work` → `Communication Hub Work Setup 1.1.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
 
 If the company's admin restricts third-party apps, they can allow Communication Hub under *Admin console → Security → API controls → Manage third-party app access* (search for the client ID).
+
+## GIF search (optional)
+
+The GIF button in Chat picks a GIF file from the PC. To also search for GIFs, add a key from [KLIPY](https://klipy.com):
+
+1. Create an account in KLIPY's Partner Panel, and a platform under *API Keys*. A test key allows 100 requests an hour; ask there for production access before sharing the app.
+2. Save the key as `gif-key.json` next to `package.json`: `{ "klipy": "YOUR_KEY" }`. It is left out of git and included in the installers.
+
+What you search for goes to KLIPY, with no name or account. GIFs from the search are sent as links, because KLIPY doesn't allow copies; Communication Hub shows them as pictures.
 
 ## How it works
 
@@ -97,13 +106,14 @@ If the company's admin restricts third-party apps, they can allow Communication 
   - Home (every conversation, newest first, with an Unread switch), Mentions, and your own sections, which you can add to, rename and move conversations between
   - Chats with several people are under Group Messages, and meeting chats under Meetings
   - Each section shows its 15 most recent conversations; *Show all* shows the rest. *Pin to top of section* in a conversation's menu keeps it at the top (saved on this PC)
+  - Drag a section's name to rearrange the sections, or use *Move section up* and *Move section down* in its menu. Google Chat gets the same order; Group Messages and Meetings exist only here, so their place is saved on this PC
   - Apps and agents show by name. If Google sends no name for one, *Name this app* in its menu sets one on this PC
   - Threads open in a side panel, next to pinned messages, files, members and search. Messages sit in a centered column, and the lines beside the conversation can be dragged to resize the panels, as in Mail
-  - Formatting, emoji, @mentions, quotes, attachments (pick, paste or drag in) and Meet links
+  - Formatting, emoji, @mentions, quotes, attachments (pick, paste or drag in), GIFs (see *GIF search* below) and Meet links
   - React, edit, delete, forward, pin, copy a link, mark as unread
   - Start direct messages, group chats and spaces; add or remove people; rename; history on or off; mute and notification choices; your status
   - Google Chat's keyboard shortcuts, such as Enter to send, Up to edit your last message, `Ctrl+Shift+K` for a new chat and `/` to search
-  - Google doesn't offer these to other apps: typing dots, read receipts, starred messages, coworkers' status, calls inside Chat, the GIF picker and AI summaries. *Open in Google Chat* in a conversation's menu opens it on the web.
+  - Google doesn't offer these to other apps: typing dots, read receipts, starred messages, coworkers' status, calls inside Chat, Google's GIF picker and AI summaries. *Open in Google Chat* in a conversation's menu opens it on the web.
 - **Meet:**
   - Create a meeting link, or join with a code or link.
   - See one day of meetings that have Meet links. The strip on top shows 7 days (3 before today, today, 3 after) with the number of meetings on each; click a day, or use the arrows to go back and forward.
@@ -115,7 +125,7 @@ If the company's admin restricts third-party apps, they can allow Communication 
   - See guests' replies and answer invitations (Yes / No / Maybe). Join Meet calls from the event.
 - **Notifications:**
   - New mail and chat messages show as Windows notifications; click one to open the message or chat.
-  - **Event reminders** show in their own pop-up window on top of other windows (bottom right by default; see *Settings*), and stay until you act on them: *Join* (events with a Meet link), *Open*, *Snooze* (5 min to 1 hour) or *Dismiss*. Several reminders stack in one window with *Dismiss all*. They work for every timed event, not just meetings. Times come from each event's own popup reminder, else the calendar's default, else 10 minutes before. All-day events, declined events and hidden calendars don't remind.
+  - **Event reminders** show in their own pop-up window on top of other windows (bottom right by default; see *Settings*), and stay until you act on them: *Join* (events with a Meet link), *Open*, *Snooze* (5 min to 1 hour, or *0 min before start*, which brings it back when the event begins) or *Dismiss*. Several reminders stack in one window with *Dismiss all*. They work for every timed event, not just meetings. Times come from each event's own popup reminder, else the calendar's default, else 10 minutes before. All-day events, declined events and hidden calendars don't remind.
   - Turn each kind and the sound on or off in **Settings**. *Send a test notification* checks Windows notifications; *Preview event reminders* shows the pop-up with a sample meeting (with *Join*) and a sample personal event. If Windows notifications don't pop up, check *Windows Settings → System → Notifications* and *Do not disturb*.
   - When running from source (`npm start`), the app adds a *Communication Hub (dev)* Start menu shortcut, because Windows only shows notifications for apps that have one.
 - Unread counts show on the sidebar and the taskbar icon (99+ at most), and the tray icon gets a dot. The taskbar count covers Mail, Chat and your other signed-in accounts. Windows can turn it off: *Settings → Personalization → Taskbar → Taskbar behaviors → Show badges on taskbar apps*.
@@ -162,7 +172,7 @@ Settings are saved in `settings.json` in the app's data folder (`%APPDATA%\Commu
 npm run dist
 ```
 
-This writes `dist/Communication Hub Setup 1.0.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*.
+This writes `dist/Communication Hub Setup 1.1.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*. If Communication Hub is open, the installer closes it before it starts copying files, and so does the uninstaller (`build/installer.nsh`).
 
 If the build fails with `!include: could not open file`, the project folder's path is too long for the installer compiler (Windows' 260-character limit). Build from a folder with a shorter path.
 
@@ -178,6 +188,7 @@ If the build fails with `!include: could not open file`, the project folder's pa
   - `mail.js`, `mime.js`: sending mail and saving attachments
 - `src/preload.js`, `src/reminder-preload.js`: the bridges between the UI and the main process. Tokens never reach the UI.
 - `src/renderer/`: the UI: `app.js` (shell, login, account menu), `util.js` (helpers, notifications), `mail.js`, `chat.js`, `calendar.js`, `meet.js`, `settings.js`, and `reminder.html`/`reminder.js` for the pop-up
+- `build/installer.nsh`: closes the app before installing or uninstalling
 - `setup-package/`: printable guides for IT and for building the work installer
 - `build-work-installer.ps1`, `Build work installer.cmd`, `builder-work.js`: build the coworker installer
 

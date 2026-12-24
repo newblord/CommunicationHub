@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('hub', {
   },
   api: (req) => invoke('api', req),
   mail: {
-    pickAttachments: () => invoke('mail:pick'),
+    pickAttachments: (kind) => invoke('mail:pick', kind),
     send: (msg) => invoke('mail:send', msg),
     saveAttachment: (args) => invoke('mail:save', args),
   },
@@ -30,6 +30,10 @@ contextBridge.exposeInMainWorld('hub', {
     upload: (args) => invoke('chat:upload', args),
     preview: (args) => invoke('chat:preview', args),
     save: (args) => invoke('chat:save', args),
+  },
+  gifs: {
+    enabled: () => invoke('gifs:enabled'),
+    search: (args) => invoke('gifs:search', args),
   },
   openExternal: (url) => invoke('shell:open', url),
   showItem: (p) => invoke('shell:showItem', p),
