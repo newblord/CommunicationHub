@@ -94,6 +94,8 @@ class ChatView {
   }
 
   activate() {
+    // Text or zoom may have been changed in Settings: a conversation at its newest message stays there.
+    if (this.atNewest && this.msgList?.isConnected) this.msgList.scrollTop = this.msgList.scrollHeight;
     this.checkReadElsewhere();
     if (this.open && !this.heldUnread) this.markRead(this.open);
   }
@@ -1075,7 +1077,9 @@ class ChatView {
     this.msgList = h('div', { class: 'messages' }, spinner());
     this.jumpBtn = h('button', { class: 'jump-btn hidden', onclick: () => { this.msgList.scrollTop = this.msgList.scrollHeight; } }, icon('down'), 'Jump to latest');
     this.msgList.addEventListener('scroll', () => {
+      if (!this.msgList.clientHeight) return; // another view is showing
       const away = this.msgList.scrollHeight - this.msgList.scrollTop - this.msgList.clientHeight;
+      this.atNewest = away < 60;
       this.jumpBtn.classList.toggle('hidden', away < 400);
       if (this.msgList.scrollTop < 120 && this.olderToken && !this.loadingOlder) this.loadOlder();
     });

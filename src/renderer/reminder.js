@@ -83,7 +83,11 @@ function chime() {
 dismissAllBtn.addEventListener('click', () => window.reminderHub.act('', 'dismissAll'));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && reminders.length === 1) window.reminderHub.act(reminders[0].key, 'dismiss'); });
 
-window.reminderHub.onList(({ list, chime: ring, accent }) => {
+window.reminderHub.onList(({ list, chime: ring, accent, text }) => {
+  if (text) {
+    document.documentElement.style.setProperty('--font', text.css);
+    document.documentElement.style.setProperty('--fs', text.scale);
+  }
   if (/^#[0-9a-f]{6}$/i.test(accent || '')) document.documentElement.style.setProperty('--accent', accent);
   reminders = list || [];
   for (const k of snoozeFor.keys()) if (!reminders.some((r) => r.key === k)) snoozeFor.delete(k);

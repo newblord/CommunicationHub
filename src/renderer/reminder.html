@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'">
 <title>Communication Hub – Reminders</title>
 <style>
-  :root { color-scheme: light; --bg: #f1f4f8; --edge: #b4c0cf; --line: #c6d0dc; --text: #0f1b2d; --muted: #475569; --hover: #e2e8f0;
+  :root { --font: "Segoe UI", system-ui, sans-serif; --fs: 1; color-scheme: light; --bg: #f1f4f8; --edge: #b4c0cf; --line: #c6d0dc; --text: #0f1b2d; --muted: #475569; --hover: #e2e8f0;
           --accent: #3b6ef5; --accent-dark: color-mix(in srgb, var(--accent) 80%, black); --accent-text: var(--accent-dark); }
   @media (prefers-color-scheme: dark) {
     :root { color-scheme: dark; --bg: #202c3b; --edge: #435670; --line: #34445a; --text: #e3eaf3; --muted: #9cadc2; --hover: #2a384a;
@@ -13,26 +13,26 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
-  body { font: 13.5px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg);
+  body { font: calc(13.5px * var(--fs))/1.4 var(--font); color: var(--text); background: var(--bg);
          border: 1px solid var(--edge); display: flex; flex-direction: column; overflow: hidden; user-select: none; }
-  header { height: 52px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px;
+  header { height: calc(52px * max(1, var(--fs))); flex: none; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px;
            background: var(--accent); color: #fff; -webkit-app-region: drag; }
   header svg { width: 20px; height: 20px; flex: none; }
-  header .title { flex: 1; font-weight: 600; font-size: 14.5px; }
+  header .title { flex: 1; font-weight: 600; font-size: calc(14.5px * var(--fs)); }
   header button { -webkit-app-region: no-drag; border: 0; background: rgba(255,255,255,.18); color: #fff;
-                  border-radius: 14px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: 12.5px; }
+                  border-radius: 14px; padding: 4px 12px; cursor: pointer; font: inherit; font-size: calc(12.5px * var(--fs)); }
   header button:hover { background: rgba(255,255,255,.3); }
   main { flex: 1; overflow-y: auto; padding: 4px 0; }
-  .card { height: 112px; display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .card { height: calc(112px * max(1, var(--fs))); display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
   .card:last-child { border-bottom: 0; }
   .bar { width: 4px; border-radius: 2px; flex: none; }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .name { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { font-weight: 600; font-size: calc(14.5px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .when { color: var(--accent-text); font-weight: 600; }
   .when.late { color: #d93025; }
-  .sub { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { color: var(--muted); font-size: calc(12.5px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .actions { display: flex; gap: 6px; margin-top: auto; align-items: center; }
-  .actions button, .actions select { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--bg);
+  .actions button, .actions select { font: inherit; font-size: calc(12.5px * var(--fs)); border: 1px solid var(--line); background: var(--bg);
                                      border-radius: 14px; padding: 3px 11px; cursor: pointer; color: var(--text); }
   .actions select { padding: 3px 6px; border-radius: 8px; }
   .actions button:hover { background: var(--hover); }

@@ -12,6 +12,19 @@ function applyAccent(color) {
   if (/^#[0-9a-f]{6}$/i.test(color || '')) document.documentElement.style.setProperty('--accent', color);
 }
 
+/** Applies the font and text size to this window, and to the emails open in it. */
+function applyText(text) {
+  if (!text) return;
+  // A conversation showing its newest message keeps showing it.
+  const atEnd = [...document.querySelectorAll('.view-chat .messages')].filter((el) => el.scrollHeight - el.clientHeight - el.scrollTop < 60);
+  const pages = [document, ...[...document.querySelectorAll('.email-frame')].map((f) => f.contentDocument)];
+  for (const d of pages) {
+    d?.documentElement?.style.setProperty('--font', text.css);
+    d?.documentElement?.style.setProperty('--fs', text.scale);
+  }
+  for (const el of atEnd) el.scrollTop = el.scrollHeight;
+}
+
 class SettingsView {
   constructor(root, ctx) {
     this.root = root;
@@ -25,7 +38,7 @@ class SettingsView {
       ['account', 'Accounts', 'user'],
       ['about', 'About', 'info'],
     ];
-    hub.settings.onChanged((s) => { this.app = s; applyAccent(s.accent); if (this.body) this.render(); });
+    hub.settings.onChanged((s) => { this.app = s; applyAccent(s.accent); applyText(s.text); if (this.body) this.render(); });
   }
 
   async activate() {
@@ -77,6 +90,7 @@ class SettingsView {
   async save(patch) {
     this.app = await updateSetting(patch);
     applyAccent(this.app.accent);
+    applyText(this.app.text);
     this.render();
   }
 
@@ -106,11 +120,26 @@ class SettingsView {
       tiles,
       h('div', { class: 'set-label set-sub' }, 'Accent color'),
       swatches,
+      h('div', { class: 'set-label set-sub' }, 'Font'),
+      this.tiles('font', 'Font', this.app.fonts, (f) => [h('b', {}, 'Aa'), f.name], (f) => `font-family:${f.css}`),
+      h('div', { class: 'set-label set-sub' }, 'Text size'),
+      this.tiles('textSize', 'Text size', this.app.textSizes, (t) => [h('b', { style: `font-size:${Math.round(22 * t.scale)}px` }, 'Aa'), t.name]),
+      h('div', { class: 'font-sample' }, 'Good morning! The team meeting is at 10:30 today.', h('div', { class: 'muted small' }, 'This is how text will look across the app.')),
+      h('p', { class: 'muted small set-note' }, 'Emails that come with their own font keep it. To make those bigger, use the Mail zoom below.'),
       h('div', { class: 'set-label set-sub' }, 'Zoom'),
       this.zoomRow('mail', 'Mail'),
       this.ctx.state.accountType === 'workspace' ? this.zoomRow('chat', 'Chat') : null,
       h('p', { class: 'muted small set-note' }, 'In Mail or Chat, you can also press Ctrl and + or -, or hold Ctrl and turn the mouse wheel. Ctrl+0 goes back to 100%.'),
     ];
+  }
+
+  /** Tiles to choose one of a list from; the choice is saved under key. */
+  tiles(key, label, list, content, style = () => null) {
+    return h('div', { class: `font-tiles${key === 'textSize' ? ' size-tiles' : ''}`, role: 'radiogroup', 'aria-label': label },
+      ...(list || []).map((x) => h('button', {
+        class: `font-tile${this.app[key] === x.id ? ' selected' : ''}`, style: style(x),
+        role: 'radio', 'aria-checked': String(this.app[key] === x.id), onclick: () => this.save({ [key]: x.id }),
+      }, ...content(x))));
   }
 
   zoomRow(id, name) {

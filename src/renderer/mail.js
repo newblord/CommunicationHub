@@ -13,7 +13,7 @@ const SYSTEM_FOLDERS = [
 
 const EMAIL_CSS = `
   html,body{margin:0;background:#fff}
-  body{padding:2px;font:14px/1.55 "Segoe UI",system-ui,sans-serif;color:#1f2328;overflow-wrap:anywhere}
+  body{padding:2px;font:calc(14px * var(--fs,1))/1.55 var(--font,"Segoe UI",system-ui,sans-serif);color:#1f2328;overflow-wrap:anywhere}
   img{max-width:100%;height:auto}
   pre.plain{white-space:pre-wrap;font:inherit;margin:0}
   a{color:#2f5bd3}
@@ -73,6 +73,7 @@ function emailFrame(html, allowRemote, onLink) {
   frame.addEventListener('load', () => {
     const doc = frame.contentDocument;
     if (!doc) return;
+    applyText(appSettings.text);
     // Measure a wrapper around the email, not the page: many emails set html/body to 100% height,
     // which would tie the measurement to the frame's own size and leave a small scrolling box.
     const wrap = doc.getElementById('hub-wrap');

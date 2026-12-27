@@ -67,7 +67,7 @@ Optional `work-account.json` names the company and limits the work sign-in to it
 { "name": "Acme", "domain": "acme.com" }
 ```
 
-**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.3.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
+**Setup package for a company:** the `setup-package` folder holds two printable guides that need no outside help: *Google Workspace setup for IT.html* (click-by-click Google Cloud and Admin console steps) and *Building the work installer.html*. Double-click **Build work installer.cmd** to turn IT's client file into `setup-package\Communication Hub Work Setup 1.4.0.exe`; it asks for the file, company name and domain, and needs only Node.js installed.
 
 **Creating the work client** (sign in to <https://console.cloud.google.com/> with your *work* account; if it says you can't create projects, ask IT to do these steps or to give you the *Project Creator* role):
 
@@ -79,8 +79,8 @@ Optional `work-account.json` names the company and limits the work sign-in to it
 
 **Installers:**
 
-- `npm run dist` → `Communication Hub Setup 1.3.0.exe`: includes every client file present (yours: personal + work buttons).
-- `npm run dist:work` → `Communication Hub Work Setup 1.3.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
+- `npm run dist` → `Communication Hub Setup 1.4.0.exe`: includes every client file present (yours: personal + work buttons).
+- `npm run dist:work` → `Communication Hub Work Setup 1.4.0.exe`: work client only, for coworkers. Their sign-in screen shows just the company button.
 
 If the company's admin restricts third-party apps, they can allow Communication Hub under *Admin console → Security → API controls → Manage third-party app access* (search for the client ID).
 
@@ -148,7 +148,7 @@ You can sign in to more than one Google account, like in Gmail:
 
 Click your picture at the bottom left and choose **Settings** (or press `Ctrl+,`). Settings has these sections:
 
-- **Appearance:** the theme (*Follow Windows*, the default, *Light* or *Dark*), an accent color, and the zoom of Mail and Chat. The theme and color apply to the whole app, including the reminder pop-up. Emails are still shown on white in dark mode, because most are designed for it.
+- **Appearance:** the theme (*Follow Windows*, the default, *Light* or *Dark*), an accent color, the font (seven that come with Windows), the text size (*Small*, *Normal*, *Large* or *Extra large*), and the zoom of Mail and Chat. Text size changes only the words; zoom changes everything in the view. The theme, color, font and text size apply to the whole app, including the reminder pop-up. Emails are still shown on white in dark mode, because most are designed for it, and keep their own font if they have one.
 - **Notifications:** New mail, Chat messages (work accounts), Event reminders, Play sound, a test notification and a reminder preview. Under Event reminders, *Pop-up position* picks where the reminder pop-up opens: bottom right (the default), bottom left, center, top right or top left of the screen you're using.
 - **Mail:** *Always show images* (on by default) loads pictures in emails without asking. Senders can tell when an email is opened this way. Emails in Spam always ask first. When it's off, each email has *Show images* and *Always show images* buttons.
 - **General:** *Start with Windows* (installed app only).
@@ -175,7 +175,7 @@ Settings are saved in `settings.json` in the app's data folder (`%APPDATA%\Commu
 npm run dist
 ```
 
-This writes `dist/Communication Hub Setup 1.3.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*. If Communication Hub is open, the installer closes it before it starts copying files, and so does the uninstaller (`build/installer.nsh`).
+This writes `dist/Communication Hub Setup 1.4.0.exe`. The installer is per-user, lets you choose the install folder, and adds Start menu and desktop shortcuts. It isn't code-signed, so SmartScreen will warn the first time. Click *More info → Run anyway*. If Communication Hub is open, the installer closes it before it starts copying files, and so does the uninstaller (`build/installer.nsh`).
 
 If the build fails with `!include: could not open file`, the project folder's path is too long for the installer compiler (Windows' 260-character limit). Build from a folder with a shorter path.
 

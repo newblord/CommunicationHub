@@ -16,6 +16,7 @@ const snoozed = new Map(); // key -> timeout, replaced as the time gets closer
 let chime = false;
 let pendingMove = false;
 let accent = '#3b6ef5';
+let text = null; // { css, scale }: the font and text size from Settings
 let position = 'bottom-right'; // from Settings: bottom-right | bottom-left | center | top-right | top-left
 
 function clean(r) {
@@ -44,9 +45,11 @@ function targetDisplay() {
 
 function bounds(count) {
   const area = targetDisplay().workArea;
-  const height = HEAD + Math.min(count, MAX_ROWS) * ROW + 8 + 2; // + list padding + 1px border top/bottom
+  const grow = Math.max(1, text?.scale || 1); // larger text needs a larger window
+  const width = Math.round(WIDTH * grow);
+  const height = Math.ceil((HEAD + Math.min(count, MAX_ROWS) * ROW) * grow) + 8 + 2; // + list padding + 1px border top/bottom
   const left = area.x + MARGIN;
-  const right = area.x + area.width - WIDTH - MARGIN;
+  const right = area.x + area.width - width - MARGIN;
   const top = area.y + MARGIN;
   const bottom = area.y + area.height - height - MARGIN;
   const spots = {
@@ -54,10 +57,10 @@ function bounds(count) {
     'bottom-left': [left, bottom],
     'top-right': [right, top],
     'top-left': [left, top],
-    center: [Math.round(area.x + (area.width - WIDTH) / 2), Math.round(area.y + (area.height - height) / 2)],
+    center: [Math.round(area.x + (area.width - width) / 2), Math.round(area.y + (area.height - height) / 2)],
   };
   const [x, y] = spots[position] || spots['bottom-right'];
-  return { width: WIDTH, height, x, y };
+  return { width, height, x, y };
 }
 
 function ensureWindow() {
@@ -120,7 +123,7 @@ function push() {
   if (!items.size) { if (rwin) rwin.destroy(); return; }
   ensureWindow();
   if (!rwin.webContents.isLoading()) {
-    rwin.webContents.send('reminders', { list: [...items.values()], chime, accent });
+    rwin.webContents.send('reminders', { list: [...items.values()], chime, accent, text });
     chime = false;
   }
 }
@@ -129,7 +132,14 @@ function push() {
 function setAccent(color) {
   if (!/^#[0-9a-f]{6}$/i.test(color) || color === accent) return;
   accent = color;
-  if (rwin && items.size && !rwin.webContents.isLoading()) rwin.webContents.send('reminders', { list: [...items.values()], chime: false, accent });
+  if (rwin && items.size && !rwin.webContents.isLoading()) rwin.webContents.send('reminders', { list: [...items.values()], chime: false, accent, text });
+}
+
+/** The font and text size from Settings. An open pop-up changes right away. */
+function setText(t) {
+  if (!t || (t.css === text?.css && t.scale === text?.scale)) return;
+  text = t;
+  if (rwin && items.size) push();
 }
 
 /** Where the pop-up opens (Settings → Notifications). An open pop-up moves there right away. */
@@ -195,7 +205,7 @@ function init(d) {
   const fromPopup = (e) => rwin && e.sender === rwin.webContents;
   ipcMain.on('reminder:ready', (e) => {
     if (!fromPopup(e)) return;
-    e.sender.send('reminders', { list: [...items.values()], chime, accent });
+    e.sender.send('reminders', { list: [...items.values()], chime, accent, text });
     chime = false;
   });
   ipcMain.on('reminder:action', (e, a) => {
@@ -203,4 +213,4 @@ function init(d) {
   });
 }
 
-module.exports = { init, add, clearAll, setAccent, setPosition, act, count: () => items.size, window: () => rwin }; // act/count/window: self-test only
+module.exports = { init, add, clearAll, setAccent, setText, setPosition, act, count: () => items.size, window: () => rwin }; // act/count/window: self-test only

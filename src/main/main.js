@@ -211,6 +211,7 @@ function applyAppearance() {
   const s = settings.get();
   if (win) win.setBackgroundColor(s.dark ? '#17212e' : '#d9e1ea');
   reminders.setAccent(s.accent);
+  reminders.setText(s.text);
   reminders.setPosition(s.reminderPosition);
 }
 

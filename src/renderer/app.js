@@ -304,7 +304,7 @@ async function init() {
     if (e.key === ',') { e.preventDefault(); openSettings(); } // Ctrl+, opens Settings
   });
 
-  hub.settings.get().then((st) => applyAccent(st.accent));
+  hub.settings.get().then((st) => { applyAccent(st.accent); applyText(st.text); });
   await NotifyPrefs.load();
   hub.onAuthChanged(({ state, message }) => applyState(state, message));
   hub.onNavigate((id) => show(id));
